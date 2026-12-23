@@ -145,6 +145,7 @@ import {
   loadCombinationTable,
   loadRuneRatings,
   runesForRewardRow,
+  applyPanelStars,
   type CombinationTable,
   type RuneRatingsFile,
   type ResolvedRune,
@@ -337,6 +338,7 @@ interface RuneRow {
   height: number;
   cells: RuneCell[];
   strip?: { x: number; width: number; goldProfile: number[] };
+  slotGold?: number[];
 }
 
 const runeRows = shallowRef<RuneRow[]>([]);
@@ -740,6 +742,14 @@ function buildRows(sourceRows: RawRow[]): DisplayRow[] {
       )
     : [];
 
+  // The starred slot is a property of the panel, so it is settled over all rows.
+  const rowRunes = applyPanelStars(
+    sourceRows.map((raw, i) =>
+      parsedRows[i] ? runesForTextRow(raw, strips[i] ?? null) : [],
+    ),
+    strips,
+  );
+
   for (const [i, raw] of sourceRows.entries()) {
     const parsed = parsedRows[i];
     if (!parsed) continue;
@@ -756,7 +766,6 @@ function buildRows(sourceRows: RawRow[]): DisplayRow[] {
         priceText = formatPrice(resolved.entry.primaryValue, parsed.quantity);
       }
     }
-    const runes = runesForTextRow(raw, strips[i] ?? null);
     out.push({
       quantity: parsed.quantity,
       displayName: parsed.name,
@@ -765,8 +774,7 @@ function buildRows(sourceRows: RawRow[]): DisplayRow[] {
       height: raw.height,
       totalValue,
       valueTier: null, // filled in below, once every row's totalValue is known
-      runes,
-
+      runes: rowRunes[i],
     });
   }
 

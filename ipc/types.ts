@@ -295,6 +295,9 @@ type IpcExpeditionRunes = Event<
        * recipe's slots). x and width are fractions of the region; goldProfile has
        * 96 bins across width. Absent when the row has no cells. */
       strip?: { x: number; width: number; goldProfile: number[] };
+      /** Gold (0-1) around each slot of the grid shared by all rows, left to right.
+       * Absent when no grid fits the panel. See applyPanelStars in rune-value.ts. */
+      slotGold?: number[];
     }>;
     /** present only when no rows were found, explaining why */
     diagnostic?: string;

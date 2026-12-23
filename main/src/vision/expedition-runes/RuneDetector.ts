@@ -24,6 +24,7 @@ import {
   PANEL_GEOMETRY_DEFAULTS,
   type CellRect,
 } from "./panel-detector";
+import { measureSlotGold } from "./panel-grid";
 
 /** One rune cell, as the renderer receives it. Geometry is in fractions of the captured region, never pixels, so the overlay can position without knowing the capture size. */
 export interface RuneCellResult {
@@ -55,6 +56,8 @@ export interface RuneRowResult {
    * per-bin peak share of gold-band pixels down the icon zone.
    */
   strip?: { x: number; width: number; goldProfile: number[] };
+  /** Gold around each slot of the panel-wide grid (panel-grid.ts). Absent when no grid fits. */
+  slotGold?: number[];
 }
 
 export interface RuneDetectionResult {
@@ -98,7 +101,9 @@ export function detectExpeditionRunes(screenshot: ImageData, rect: FractionRect)
       };
     }
 
-    const rows: RuneRowResult[] = detected.map((row) => {
+    const slotGold = measureSlotGold(cropped, detected);
+
+    const rows: RuneRowResult[] = detected.map((row, rowIndex) => {
       const classified =
         row.cells.length > 0
           ? classifyRowCells(
@@ -120,6 +125,7 @@ export function detectExpeditionRunes(screenshot: ImageData, rect: FractionRect)
           : [];
 
       return {
+        slotGold: slotGold?.[rowIndex],
         strip: row.strip && {
           x: row.strip.x / cropped.width,
           width: row.strip.width / cropped.width,

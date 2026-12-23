@@ -85,13 +85,25 @@ export function runesToShow(runes: ResolvedRune[], mode: RuneDisplayMode): Resol
 /**
  * The runes named inline on the row's own line.
  *
+ * With `allGilded` (the one-line mode, where this is the only place runes are
+ * named) every starred rune is named, whatever its rating: it is the rune the
+ * pick carries forward. The two-line modes list those below, so their first line
+ * keeps to the ones worth a warning. The rest of this describes that case, and
+ * rows where no star was found.
+ *
  * Prefers gilded ones - plural, since a row may have several - because only
  * those change what taking the row does to the rest of the chain. With nothing
  * gilded and notable, falls back to the single most urgent notable rune, shown
  * dimmed. Returns an empty array for a row with nothing worth saying, which is
  * what keeps a busy panel quiet.
  */
-export function rowHighlights(runes: ResolvedRune[]): ResolvedRune[] {
+export function rowHighlights(runes: ResolvedRune[], allGilded = false): ResolvedRune[] {
+  if (allGilded) {
+    const starred = runes.filter((r) => r.carriesForward);
+    if (starred.length > 0) {
+      return starred.sort((a, b) => (moreUrgent(a.rating, b.rating) ? -1 : 1));
+    }
+  }
   const notable = runes.filter(isNotable);
   if (notable.length === 0) return [];
   const gilded = notable.filter((r) => r.carriesForward);
@@ -114,7 +126,12 @@ export function markerClass(rune: ResolvedRune): string {
   }
   if (rune.rating === "trap") return "text-red-200 bg-red-800 px-1 rounded font-bold";
   if (rune.rating === "great") return "text-green-200 bg-green-800 px-1 rounded font-bold";
-  return `${RATING_CLASS[rune.rating]} font-semibold`;
+  // Unrated is a dark grey made for the long list; the starred rune must be readable.
+  const colour =
+    rune.rating === "unrated" || rune.rating === "neutral"
+      ? "text-yellow-400"
+      : RATING_CLASS[rune.rating];
+  return `${colour} font-semibold`;
 }
 
 /** Symbol plus name, so an inline marker is actionable without hovering. */

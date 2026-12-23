@@ -67,3 +67,25 @@ describe("null gilding never claims to propagate", () => {
     expect(runeTitle(rune(0, "a", "trap", true))).toContain("GILDED");
   });
 });
+
+describe("rowHighlights in the one-line mode", () => {
+  it("names every starred rune, whatever its rating, and only those", () => {
+    const row = [
+      rune(0, "arcane", "unrated", false),
+      rune(1, "bloodletting", "unrated", true),
+      rune(2, "oath", "trap", true),
+      rune(3, "opulent", "great", false),
+    ];
+    expect(rowHighlights(row, true).map((r) => r.runeId)).toEqual(["oath", "bloodletting"]);
+    expect(row.map((r) => r.index)).toEqual([0, 1, 2, 3]);
+  });
+
+  it("falls back to a notable rune when no star was found", () => {
+    const row = [rune(0, "arcane", "unrated", null), rune(1, "opulent", "great", null)];
+    expect(rowHighlights(row, true).map((r) => r.runeId)).toEqual(["opulent"]);
+  });
+
+  it("an unrated starred rune is not drawn in the list's dark grey", () => {
+    expect(markerClass(rune(0, "moon", "unrated", true))).toContain("text-yellow-400");
+  });
+});

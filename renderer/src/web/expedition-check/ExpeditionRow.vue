@@ -76,6 +76,6 @@ const props = defineProps<{
   priceClass: string;
 }>();
 
-const highlights = computed(() => rowHighlights(props.row.runes));
+const highlights = computed(() => rowHighlights(props.row.runes, props.mode === "summary"));
 const listed = computed(() => runesToShow(props.row.runes, props.mode));
 </script>

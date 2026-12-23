@@ -35,6 +35,11 @@ Worth knowing:
 
 ![Rune display modes and marker legend](../docs/reference-images/ExpeditionRuneDisplay.png)
 
+The starred rune (gold frame with three points) is the one that carries on to later
+encounters. By default each row names just that rune, in yellow or with one of the
+markers below. **All runes** lists the whole row. (The first option in the picture is
+now called **Starred runes**.)
+
 | Marker | Meaning |
 | --- | --- |
 | Filled red `⚠` | Gilded trap (currently Oath). It carries on to later encounters. |
@@ -48,7 +53,7 @@ Ratings are community opinion, in
 ## Limitations
 
 - **Windows and English clients only** (Windows OCR, English recipe table).
-- **Gilding is sometimes missed** (about 4 in 5 found). It answers nothing rather than guess.
+- **The star can be missed** if the green box is much wider than the panel. It answers nothing rather than guess, so keep the box snug.
 - **Ambiguous text gives no answer** rather than a wrong price or rune.
 
 When a scan finds nothing, the widget says why.

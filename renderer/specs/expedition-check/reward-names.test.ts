@@ -61,6 +61,12 @@ describe("rowsWidth", () => {
     expect(rowsWidth([r], "hidden", "summary")).toBe("22ch");
   });
 
+  it("hidden counts an unrated starred rune too, since the one-line mode names it", () => {
+    const r = row("12 exalted", [rune(0, "bloodletting", "unrated", true)]);
+    // 10 + "bloodletting" (12) + 1 gap = 23
+    expect(rowsWidth([r], "hidden", "summary")).toBe("26ch");
+  });
+
   it("markers are not counted when runes are off", () => {
     const r = row("51 exalted", [rune(0, "opulent", "great", true)]);
     expect(rowsWidth([r], "hidden", null)).toBe("13ch");

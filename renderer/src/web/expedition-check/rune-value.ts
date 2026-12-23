@@ -129,6 +129,8 @@ export interface RowStrip {
   height?: number;
   /** gold column profile over the strip; see rune-slots.ts */
   strip?: { x: number; width: number; goldProfile: number[] };
+  /** gold around each slot of the panel-wide grid (main's panel-grid.ts) */
+  slotGold?: number[];
 }
 
 /** Median spacing of the cells' left edges (fraction of the region's width); undefined with fewer than 2 cells with an x. */
@@ -214,6 +216,40 @@ export function runesForRewardRow(
 ): ResolvedRune[] {
   if (!trackRunes || !table) return [];
   return resolveRowRunes(table, ratings, rewardText, strip, regionAspect);
+}
+
+/** Gold needed around a slot, as the median over the rows that have it. Measured: starred 0.25 and up, plain at most 0.02. */
+const STARRED_MIN = 0.15;
+
+/**
+ * Decides the starred (gilded) slots for the panel as a whole.
+ *
+ * The star marks a slot position, the same one(s) on every row, so all rows vote
+ * and the answer is applied to each of them, including rows whose own strip was
+ * not read. Only rows long enough to have a slot vote on it. `strips[i]` is the
+ * strip joined to `rows[i]`. Slots nobody could measure keep the per-row answer.
+ */
+export function applyPanelStars(
+  rows: ResolvedRune[][],
+  strips: (RowStrip | null)[],
+): ResolvedRune[][] {
+  const starred = new Map<number, boolean>();
+  const longest = Math.max(0, ...rows.map((r) => r.length));
+  for (let slot = 0; slot < longest; slot++) {
+    const votes = rows
+      .map((runes, i) => (slot < runes.length ? strips[i]?.slotGold?.[slot] : undefined))
+      .filter((v): v is number => v !== undefined)
+      .sort((a, b) => a - b);
+    if (votes.length > 0) {
+      starred.set(slot, votes[Math.floor(votes.length / 2)] >= STARRED_MIN);
+    }
+  }
+  return rows.map((runes) =>
+    runes.map((r) => ({
+      ...r,
+      carriesForward: starred.get(r.index) ?? r.carriesForward,
+    })),
+  );
 }
 
 export type { CombinationTable, Combination };

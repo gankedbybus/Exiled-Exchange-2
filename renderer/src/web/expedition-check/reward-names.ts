@@ -55,7 +55,11 @@ export function rowsWidth(
       const markerLen =
         mode === null
           ? 0
-          : rowHighlights(r.runes).reduce((n, rune) => n + markerText(rune).length + 1, 0);
+          : // Same arguments as ExpeditionRow.vue, or the pill is sized for other names than it shows.
+            rowHighlights(r.runes, mode === "summary").reduce(
+              (n, rune) => n + markerText(rune).length + 1,
+              0,
+            );
       const line = hidden
         ? r.priceText.length + markerLen
         : `${r.quantity}x ${r.displayName}`.length + r.priceText.length + markerLen;
