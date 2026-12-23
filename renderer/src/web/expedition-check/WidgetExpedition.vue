@@ -230,6 +230,11 @@ if (freshlyCreated) {
   props.config.continuousScan = false;
   wm.show(props.config.wmId);
 }
+// Without a title the widget bar labels the widget with its id ("#109"). Not only
+// for a fresh widget, so ones added before this was set get the label too.
+if (!props.config.wmTitle) {
+  props.config.wmTitle = "Expedition";
+}
 // Backfill for a widget saved before these existed - strict undefined checks,
 // not falsy, so an existing user's deliberate "off" is never overwritten.
 if (props.config.colorCodeValues === undefined) {
