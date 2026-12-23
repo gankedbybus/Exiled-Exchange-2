@@ -2,7 +2,7 @@
 
 Puts a poe.ninja price next to every reward row of the Expedition "Runeshape
 Combinations" panel, on a hotkey. An experimental layer flags good and dangerous
-runes. [Back to the README](../README.md#expedition-price-check)
+runes. [Back to the README](../README.md)
 
 ## Setup
 
@@ -55,11 +55,13 @@ When a scan finds nothing, the widget says why.
 
 ## Design notes
 
+These live in the fork this feature was ported from.
+
 | Doc | Contents |
 | --- | --- |
-| [EXPEDITION_LEAGUE_MECHANIC.md](../notes/expedition/EXPEDITION_LEAGUE_MECHANIC.md) | How the mechanic works, including what published guides get wrong about gilded runes. |
-| [EXPEDITION_CHECK.md](../notes/expedition/EXPEDITION_CHECK.md) | Architecture of the price check, the layout problem, and constraints on future work. |
-| [EXPEDITION_OCR_PERFORMANCE.md](../notes/expedition/EXPEDITION_OCR_PERFORMANCE.md) | Where the ~300 ms per scan goes, what has been tried, and the ranked options. |
-| [EXPEDITION_RUNE_TRACKING.md](../notes/expedition/EXPEDITION_RUNE_TRACKING.md) | Scoping for the rune layer, and the features not yet built. |
-| [EXPEDITION_STRATEGY.md](../notes/expedition/EXPEDITION_STRATEGY.md) | How to actually run Expeditions: measured findings on tablets, node mods and runes. |
-| [FINDINGS.md](../notes/expedition/FINDINGS.md) | Open bugs and risks. |
+| [EXPEDITION_LEAGUE_MECHANIC.md](https://github.com/Endre-Tonnessen/Exiled-Exchange-2-Expedition-Checker/blob/059e4f46c35d92cc8d8c4f344764dc95ab3091c0/notes/expedition/EXPEDITION_LEAGUE_MECHANIC.md) | How the mechanic works, including what published guides get wrong about gilded runes. |
+| [EXPEDITION_CHECK.md](https://github.com/Endre-Tonnessen/Exiled-Exchange-2-Expedition-Checker/blob/059e4f46c35d92cc8d8c4f344764dc95ab3091c0/notes/expedition/EXPEDITION_CHECK.md) | Architecture of the price check, the layout problem, and constraints on future work. |
+| [EXPEDITION_OCR_PERFORMANCE.md](https://github.com/Endre-Tonnessen/Exiled-Exchange-2-Expedition-Checker/blob/059e4f46c35d92cc8d8c4f344764dc95ab3091c0/notes/expedition/EXPEDITION_OCR_PERFORMANCE.md) | Where the ~300 ms per scan goes, what has been tried, and the ranked options. |
+| [EXPEDITION_RUNE_TRACKING.md](https://github.com/Endre-Tonnessen/Exiled-Exchange-2-Expedition-Checker/blob/059e4f46c35d92cc8d8c4f344764dc95ab3091c0/notes/expedition/EXPEDITION_RUNE_TRACKING.md) | Scoping for the rune layer, and the features not yet built. |
+| [EXPEDITION_STRATEGY.md](https://github.com/Endre-Tonnessen/Exiled-Exchange-2-Expedition-Checker/blob/059e4f46c35d92cc8d8c4f344764dc95ab3091c0/notes/expedition/EXPEDITION_STRATEGY.md) | How to actually run Expeditions: measured findings on tablets, node mods and runes. |
+| [FINDINGS.md](https://github.com/Endre-Tonnessen/Exiled-Exchange-2-Expedition-Checker/blob/059e4f46c35d92cc8d8c4f344764dc95ab3091c0/notes/expedition/FINDINGS.md) | Open bugs and risks. |
