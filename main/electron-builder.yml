@@ -15,6 +15,11 @@ files:
 # powershell.exe cannot read inside app.asar; see resolveOcrScriptPath (WindowsOcr.ts).
 asarUnpack:
   - "**/windows-ocr-recognize.ps1"
+# Rune detection loads this from beside the asar; see resolveOpenCvDir (opencv-path.ts).
+extraResources:
+  - from: "vendor/opencv"
+    to: "opencv"
+    filter: ["opencv.js", "LICENSE"]
 extraMetadata:
   main: "main.js"
 nsis:
