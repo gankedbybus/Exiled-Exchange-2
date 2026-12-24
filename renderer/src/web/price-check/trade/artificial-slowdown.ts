@@ -1,5 +1,7 @@
 import { computed, shallowRef, triggerRef } from "vue";
 
+// Only holds back showing results; requests are sent without waiting for it.
+// This fork passes 0 everywhere, so results show as soon as they arrive.
 export function artificialSlowdown(ms: number) {
   const isReady = shallowRef(false);
   let tmid: ReturnType<typeof setTimeout> | null = null;

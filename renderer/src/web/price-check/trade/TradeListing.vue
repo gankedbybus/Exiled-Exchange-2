@@ -151,7 +151,7 @@ import { GEM, GRANTS_REAL_SKILL } from "@/parser/meta";
 import ItemSumPrice from "@/web/ui/ItemSumPrice.vue";
 import ExtractionValue from "./ExtractionValue.vue";
 
-const slowdown = artificialSlowdown(900);
+const slowdown = artificialSlowdown(0);
 
 const SHOW_RESULTS = 20;
 

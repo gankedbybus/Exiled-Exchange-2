@@ -104,7 +104,7 @@ import ItemQuickPrice from "@/web/ui/ItemQuickPrice.vue";
 import { ParsedItem } from "@/parser";
 import { artificialSlowdown } from "../trade/artificial-slowdown";
 
-const slowdown = artificialSlowdown(800);
+const slowdown = artificialSlowdown(0);
 
 export default defineComponent({
   name: "PricePrediction",
