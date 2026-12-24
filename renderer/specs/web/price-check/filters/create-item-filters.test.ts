@@ -1,4 +1,6 @@
+import { ItemCategory } from "@/parser";
 import { ItemRarity, ParsedItem } from "@/parser/ParsedItem";
+import { createTradeRequest } from "@/web/price-check/trade/pathofexile-trade";
 import {
   areaLevelByAscendancyPoints,
   ascendancyPointsByAreaLevel,
@@ -132,4 +134,36 @@ describe("Ascendancy Points calcs", () => {
       expect(res).toBe(expected);
     },
   );
+});
+
+describe("rarity filter", () => {
+  const rarityFor = (rarity: ItemRarity, category: ItemCategory, exact: boolean) => {
+    const item: ParsedItem = { ...createTestItem(), rarity, category };
+    const filters = createFilters(item, { ...createTestCreateOptions(), exact });
+    const searched = () =>
+      createTradeRequest(filters, [], item).query.filters.type_filters?.filters.rarity?.option;
+    return { filters, searched };
+  };
+
+  it.each([
+    [ItemCategory.BodyArmour, false],
+    [ItemCategory.BodyArmour, true],
+    [ItemCategory.Jewel, false],
+    [ItemCategory.Tablet, true],
+    [ItemCategory.Map, true],
+  ])("a magic %s searches magic by default (exact: %s)", (category, exact) => {
+    const { filters, searched } = rarityFor(ItemRarity.Magic, category, exact);
+    expect(filters.rarity).toEqual({ value: "magic", disabled: false });
+    expect(searched()).toBe("magic");
+  });
+
+  it("switching the Magic button off includes rares again", () => {
+    const { filters, searched } = rarityFor(ItemRarity.Magic, ItemCategory.BodyArmour, false);
+    filters.rarity!.disabled = true;
+    expect(searched()).toBe("nonunique");
+  });
+
+  it("rare items are not affected", () => {
+    expect(rarityFor(ItemRarity.Rare, ItemCategory.BodyArmour, false).searched()).toBe("nonunique");
+  });
 });

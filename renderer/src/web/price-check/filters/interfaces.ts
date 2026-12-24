@@ -177,7 +177,6 @@ export const _INTERNAL_TRADE_IDS = [
   "item.has_elemental_lightning_affix",
   // KEEP above in order and as 12-15
   "item.reload_time",
-  "item.rarity_magic",
   "item.map_revives",
   "item.map_pack_size",
   "item.map_drop_chance",

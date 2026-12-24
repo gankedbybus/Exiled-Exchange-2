@@ -6,7 +6,6 @@ import { BaseType, ITEM_BY_REF } from "@/assets/data";
 import { CATEGORY_TO_TRADE_ID } from "../trade/pathofexile-trade";
 import {
   ARMOUR,
-  CONSUMABLE_CRAFTABLE_ITEM,
   GEM,
   MAGIC_ONLY_OR_UNIQUE_ITEM,
   WEAPON,
@@ -329,15 +328,9 @@ export function createFilters(
     };
   }
 
-  if (forAdornedJewel) {
-    filters.rarity = {
-      value: "magic",
-      disabled: false,
-    };
-  } else if (
-    opts.exact &&
+  // A magic item is compared with magic items; the "Magic" button widens it to rares.
+  if (
     item.rarity === ItemRarity.Magic &&
-    !CONSUMABLE_CRAFTABLE_ITEM.has(item.category!) &&
     !MAGIC_ONLY_OR_UNIQUE_ITEM.has(item.category!)
   ) {
     filters.rarity = {
