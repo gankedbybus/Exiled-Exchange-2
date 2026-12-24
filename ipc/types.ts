@@ -227,7 +227,8 @@ type IpcOcrText = Event<
     // lets that widget position each price next to its actual row in the game
     // panel instead of in a separate stacked list. Optional so "heist-gems"
     // consumers (which only ever read `paragraphs`) don't need to change.
-    rows?: { text: string; y: number; height: number }[];
+    // `right` is the text's right edge as a fraction of the region's width.
+    rows?: { text: string; y: number; height: number; right?: number }[];
     /**
      * True when main answered WITHOUT scanning (currently: a polled request
      * that arrived while the game wasn't in the foreground).

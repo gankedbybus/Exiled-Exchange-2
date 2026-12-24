@@ -17,6 +17,9 @@ export interface ExpeditionOcrLine {
   /** this line's bounding box height, as a fraction (0-1) of the cropped region's
    * height. */
   height: number;
+  /** right edge of the text, as a fraction (0-1) of the cropped region's width -
+   * the panel right-aligns its rewards, which is how it is told from other text. */
+  right: number;
 }
 
 export interface ExpeditionOcrResult {
@@ -148,6 +151,7 @@ export async function ocrExpeditionPanel(
           text,
           y: top / cropped.height,
           height: (bottom - top) / cropped.height,
+          right: Math.max(...line.words.map((w) => w.x + w.width)) / cropped.width,
         };
       })
       .filter((line) => line.text.length > 0);

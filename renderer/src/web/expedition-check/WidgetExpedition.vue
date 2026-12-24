@@ -131,7 +131,8 @@ import type { ExpeditionWidget } from "../overlay/widgets";
 import Widget from "../overlay/Widget.vue";
 import { keepOneCopy } from "../overlay/keep-one-copy";
 import { openWidgetSettings, settingsToOpenOnAdd } from "./open-on-add";
-import { looksLikeGemReward, normalize, parseLine, resolveGemKey } from "./parsing";
+import { parseLine, resolveGemKey } from "./parsing";
+import { panelSignal } from "./panel-signal";
 import { buildPriceIndex, resolvePrice } from "./price-match";
 import { DEFAULT_REGION } from "./region";
 import { joinEligibleRows } from "./row-join";
@@ -314,6 +315,8 @@ interface RawRow {
   y: number;
   /** fraction (0-1) of the capture region's height */
   height: number;
+  /** right edge, fraction (0-1) of the capture region's width; see panel-signal.ts */
+  right?: number;
 }
 
 const rawRows = shallowRef<RawRow[]>([]);
@@ -417,8 +420,8 @@ function rowStyle(row: DisplayRow) {
 // PoE2 exposes nothing that says "the Runeshape Combinations panel is open" -
 // no API, no separate window, no client log line. The only evidence available
 // is what is inside the capture region, so "open" has to be INFERRED from the
-// scan this widget already runs for pricing. That is what panelSignal() below
-// does, and it is the whole basis for the widget appearing and disappearing on
+// scan this widget already runs for pricing. That is what panelSignal()
+// (panel-signal.ts) does, and it is the whole basis for the widget appearing and disappearing on
 // its own.
 //
 // There are two scanning modes, and the difference is only WHEN the timer
@@ -468,48 +471,6 @@ const SCAN_ACK_MS = 2000;
 const panelOpen = shallowRef(false);
 /** True briefly after a HOTKEY scan that found nothing - see the template. */
 const showScanAck = shallowRef(false);
-
-// The panel's own title is a positive "the panel is open" signal even though
-// parseLine() deliberately rejects it as a reward *row*. Checking it separately
-// is what lets "open, but nothing recognized yet" be told apart from "not
-// open" - which is the entire distinction the placeholder now hangs on. It is
-// only ever a bonus: a capture region cropped tight to the reward rows (the
-// default one is) simply never sees the title, and detection falls back to the
-// reward rows themselves, which is the common case.
-const PANEL_TITLE = "runeshape";
-
-/**
- * How strongly this scan says "the Combinations panel is open".
- *
- * "strong" - the panel's title, or a line carrying a reward row's own markers
- *            (an explicit "Nx" quantity, or the "Skill Level 20:"/"Support:"
- *            form). One qualifying line is enough; see looksLikeGemReward()
- *            for the measurement behind that.
- * "weak"   - something parsed as a row, but nothing that a reward row is
- *            recognisable BY. This is what stray world text looks like: a
- *            chest label or monster name sitting inside the capture region
- *            parses perfectly well as a nameless, priceless row.
- * "none"   - nothing parsed at all.
- *
- * The distinction exists because "weak" was being treated as proof the panel
- * was open. That put a spurious "?" row on screen just after closing the
- * panel, and - worse, because it also reset the close countdown - a label that
- * stayed in the region would have held the widget open, polling every 700ms,
- * indefinitely.
- */
-function panelSignal(source: RawRow[]): "strong" | "weak" | "none" {
-  let weak = false;
-  for (const row of source) {
-    // Checked first and separately: parseLine() deliberately rejects the title
-    // as a reward row, but it is the most direct evidence there is.
-    if (normalize(row.text).includes(PANEL_TITLE)) return "strong";
-    const parsed = parseLine(row.text);
-    if (!parsed) continue;
-    if (parsed.explicitQuantity || looksLikeGemReward(row.text)) return "strong";
-    weak = true;
-  }
-  return weak ? "weak" : "none";
-}
 
 function pollIntervalMs(): number {
   const configured = props.config.pollIntervalMs;
