@@ -23,7 +23,7 @@ describe("panelSignal", () => {
 
   it("two aligned lines need a reward marker", () => {
     expect(panelSignal([at(0.96, "2x Exalted Orb"), at(0.965, "1x Verisium")])).toBe("strong");
-    expect(panelSignal([at(0.5, "Giant Maul"), at(0.505, "Jade Talisman")])).toBe("weak");
+    expect(panelSignal([at(0.96, "Giant Maul"), at(0.965, "Jade Talisman")])).toBe("weak");
   });
 
   it("the title is enough on its own", () => {
@@ -54,11 +54,25 @@ describe("panelSignal", () => {
   });
 
   it("a pile of the same drop lines up but is not the panel", () => {
-    expect(panelSignal([at(0.6, "5x Verisium"), at(0.6, "5x Verisium"), at(0.6, "5X VERISIUM")])).toBe("weak");
+    expect(panelSignal([at(0.96, "5x Verisium"), at(0.96, "5x Verisium"), at(0.96, "5x Verisium")])).toBe("weak");
   });
 
   it("labels cut off by the region's edge do not count as aligned", () => {
     expect(panelSignal([at(1, "5x Veris"), at(1, "Tyrant Bl"), at(0.999, "Honed Da")])).toBe("weak");
+  });
+
+  it("labels cut off by a shop window line up but are not the panel (from a real screenshot)", () => {
+    const cutOff = ["OGSWALL", "IAN C", "EMAST", "5X VERI"];
+    expect(panelSignal(cutOff.map((text) => at(0.44, text)))).toBe("weak");
+    // the window's edge can sit anywhere, so capitals alone must rule them out
+    expect(panelSignal(cutOff.map((text) => at(0.96, text)))).toBe("weak");
+    expect(panelSignal([at(0.96, "5XVERlSlUM"), at(0.96, "TYRANT Bl"), at(0.96, "HONED DA")])).toBe("weak");
+  });
+
+  it("text lined up away from the right edge is not the panel", () => {
+    expect(
+      panelSignal([at(0.44, "Buy or Sell"), at(0.44, "Buyback"), at(0.445, "Salvage Bench")]),
+    ).toBe("weak");
   });
 
   it("no text is nothing", () => {

@@ -6,6 +6,11 @@
 // right-aligns the reward names, so they all end at the same x (within 0.01 of
 // the region's width on nearly every capture checked), while loot labels end
 // anywhere.
+//
+// Alignment alone is not enough: a shop or stash window opened over the ground
+// cuts every label behind it off at the same x. So two more things about the
+// panel are checked: its rewards are written in mixed case, where the game puts
+// labels in the world in capitals, and they end near the region's right edge.
 
 import { looksLikeGemReward, normalize, parseLine } from "./parsing";
 
@@ -23,10 +28,29 @@ const PANEL_TITLE = "runeshape";
 const ALIGN_TOLERANCE = 0.015;
 /** Text cut off by the region's edge all "ends" there, so it says nothing about alignment. */
 const CUT_OFF = 0.99;
+/** Reward names end at 0.90 or further right on every capture checked. */
+const MIN_COLUMN = 0.8;
+
+/**
+ * Text in capitals, the way the game writes labels in the world. Mostly rather
+ * than entirely, because OCR reads some capitals as lower case ("VERlSlUM").
+ */
+function isWorldLabel(text: string): boolean {
+  const name = text.replace(/^\s*\d+\s*x\s*/i, "");
+  const upper = name.match(/\p{Lu}/gu)?.length ?? 0;
+  const lower = name.match(/\p{Ll}/gu)?.length ?? 0;
+  return upper > lower;
+}
 
 /** The largest group of lines ending at the same x. */
 function alignedRows(rows: SignalRow[]): SignalRow[] {
-  const placed = rows.filter((r) => r.right !== undefined && r.right < CUT_OFF);
+  const placed = rows.filter(
+    (r) =>
+      r.right !== undefined &&
+      r.right >= MIN_COLUMN &&
+      r.right < CUT_OFF &&
+      !isWorldLabel(r.text),
+  );
   let best: SignalRow[] = [];
   for (const anchor of placed) {
     const group = placed.filter((r) => Math.abs(r.right! - anchor.right!) <= ALIGN_TOLERANCE);
@@ -37,7 +61,8 @@ function alignedRows(rows: SignalRow[]): SignalRow[] {
 
 /**
  * "strong" - the panel's title, or reward rows laid out like the panel: half of
- *            all text, and at least three different lines, ending at the same x.
+ *            all text, and at least three different lines, ending at the same x
+ *            near the right edge, and not in capitals.
  *            Different, because a pile of the same drop also lines up. Two lines
  *            can line up by chance, so they also need a reward's own marker (an
  *            "Nx" quantity, or the "Skill Level 20:"/"Support:" form). Longer
