@@ -13,6 +13,13 @@ Kalandra continues [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-
 The only official download sites are <https://davidcristian.github.io/Kalandra/download> and
 <https://github.com/davidcristian/Kalandra/releases>. Any other location is not official and may be malicious.
 
+## Changes in this copy
+
+This is a changed copy of Kalandra 0.27.2, made in December 2026 and not supported by its author:
+
+- A magic item is searched among magic items, and by its open prefix or suffix.
+- The results of a price check show as soon as they arrive.
+
 ## Highlights
 
 ### Estimated value
