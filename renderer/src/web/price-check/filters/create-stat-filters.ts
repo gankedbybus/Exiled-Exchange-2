@@ -691,8 +691,12 @@ export function finalFilterTweaks(ctx: FiltersCreationContext) {
       tradeId: ["item.has_empty_modifier"],
       text: "# Empty Modifier",
       statRef: "# Empty Modifier",
-      disabled: true,
-      hidden: "filters.hide_empty_mod",
+      // an open slot is a large part of what a magic item is worth
+      disabled: item.rarity !== ItemRarity.Magic,
+      hidden:
+        item.rarity !== ItemRarity.Magic
+          ? "filters.hide_empty_mod"
+          : undefined,
       tag: FilterTag.Pseudo,
       sources: [],
       option: {
