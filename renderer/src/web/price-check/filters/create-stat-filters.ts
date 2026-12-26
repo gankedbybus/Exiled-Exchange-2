@@ -26,9 +26,9 @@ import { applyRules as applyMissingFracturedRules } from "./pseudo/missing-fract
 import { filterItemProp } from "./pseudo/item-property";
 import { decodeOils, applyAnointmentRules } from "./pseudo/anointments";
 import { StatBetter, CLIENT_STRINGS, CATALYST_TYPES } from "@/assets/data";
-import { explicitModifierCount, maxUsefulItemLevel } from "./common";
+import { explicitModifierCount } from "./common";
 import { getMaxSockets } from "@/parser/Parser";
-import { enableValuableFilters, magicRarityFilter } from "./value-filters";
+import { enableValuableFilters } from "./value-filters";
 import { notCannonFilter } from "./not-cannon";
 import { manyModifiersFilter } from "./waystone-modifiers";
 
@@ -598,8 +598,10 @@ export function finalFilterTweaks(ctx: FiltersCreationContext) {
       tradeId: ["item.has_empty_modifier"],
       text: "# Empty Modifier",
       statRef: "# Empty Modifier",
-      disabled: true,
-      hidden: "filters.hide_empty_mod",
+      // An open slot is a large part of what a magic item is worth
+      disabled: item.rarity !== ItemRarity.Magic,
+      hidden:
+        item.rarity !== ItemRarity.Magic ? "filters.hide_empty_mod" : undefined,
       tag: FilterTag.Pseudo,
       sources: [],
       option: {
@@ -680,19 +682,6 @@ export function finalFilterTweaks(ctx: FiltersCreationContext) {
     ) {
       filter.editorAdded = possibleCatalyst;
     }
-  }
-
-  if (
-    item.rarity === ItemRarity.Magic &&
-    itemIsModifiable(item) &&
-    item.itemLevel &&
-    maxUsefulItemLevel(item.category) - 3 > item.itemLevel
-  ) {
-    ctx.filters.push({
-      ...magicRarityFilter(),
-      disabled: true,
-      hidden: "filters.hide_low_ilvl",
-    });
   }
 
   if (

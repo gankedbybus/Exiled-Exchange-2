@@ -220,9 +220,11 @@ export function createFilters(
     };
   }
 
-  if (forAdornedJewel) {
+  if (item.rarity === ItemRarity.Magic) {
+    // The Magic button turns it off, which adds normal and rare items to the search
     filters.rarity = {
       value: "magic",
+      disabled: false,
     };
   } else if (
     item.rarity === ItemRarity.Normal &&
@@ -234,17 +236,7 @@ export function createFilters(
       value: "normal",
     };
   } else if (
-    item.rarity === ItemRarity.Magic &&
-    opts.exact &&
-    // A magic tablet is searched with rare tablets too
-    item.category !== ItemCategory.Tablet
-  ) {
-    filters.rarity = {
-      value: "magic",
-    };
-  } else if (
     item.rarity === ItemRarity.Normal ||
-    item.rarity === ItemRarity.Magic ||
     item.rarity === ItemRarity.Rare
   ) {
     filters.rarity = {

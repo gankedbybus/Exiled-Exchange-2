@@ -30,10 +30,12 @@ On a ring, Strength, Dexterity or Intelligence turns on when one modifier of tie
 If no filter would be on, it turns on the modifiers of tier 1, so a rare item is not compared with all others of its kind.
 
 A magic item with a high item level sells as a base to craft on. For one you can still modify, at item level 79 or more (78 for
-a wand or a staff), it turns on the same filters and a **Rarity: Magic** filter, so the search leaves out finished
-rare items. Turn that filter off to search every rarity. If the item has none of these stats, it turns on the item level
-filter instead, so the search leaves out cheap bases of a lower level. A tablet or
-a Waystone does not get the filter, since its item level does not matter.
+a wand or a staff), it turns on the same filters. If the item has none of these stats, it turns on the item level
+filter instead, so the search leaves out cheap bases of a lower level.
+
+Every magic item is searched among magic items. Click **Magic** at the top of the filters to search every rarity. A magic
+item with an open prefix or suffix is also compared with items that have the same slot open: turn **Empty Modifier** off
+to leave that out.
 
 A magic jewel is searched among magic jewels with all its modifiers on, since they are all that sets its price.
 For a rare jewel, every damage, speed and critical hit modifier also counts as valuable, such as Damage with Bows.

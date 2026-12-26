@@ -8,7 +8,6 @@ import {
   HypnoticKnuckle,
   MagicEmerald,
   MagicGoldRing,
-  MagicJewel,
   MagicWarlordCuirass,
   Map8ModDropChance,
   RareEmerald,
@@ -25,7 +24,7 @@ import { setupTests } from "@specs/vitest.setup";
 const PHYSICAL = "Adds # to # Physical Damage to Attacks";
 const CRIT_BONUS = "#% increased Critical Damage Bonus";
 const MANA_ON_KILL = "Gain # Mana per enemy killed";
-const MAGIC = "Rarity: Magic";
+const OPEN_SLOT = "# Empty Modifier";
 const ARMOUR_FOR_ELEMENTAL = "#% of Armour also applies to Elemental Damage";
 
 function parsed(text: string): ParsedItem {
@@ -105,12 +104,12 @@ describe("enableValuableFilters", () => {
     const ring = parsed(MagicGoldRing.rawText);
 
     expect(defaultSearch(ring, true)).toEqual({
-      ticked: ["#% total Elemental Resistance", PHYSICAL, MAGIC],
+      ticked: ["#% total Elemental Resistance", PHYSICAL],
       rarity: "magic",
     });
     expect(defaultSearch(ring, false)).toEqual({
       ticked: ["#% total Elemental Resistance"],
-      rarity: "nonunique",
+      rarity: "magic",
     });
   });
 
@@ -121,7 +120,6 @@ describe("enableValuableFilters", () => {
     expect(ticked.map(({ statRef, tag }) => [statRef, tag])).toEqual([
       ["Armour: #", "property"],
       [ARMOUR_FOR_ELEMENTAL, "explicit"],
-      [MAGIC, "pseudo"],
     ]);
     expect(defaultSearch(armour, true).itemLevel).toBeUndefined();
   });
@@ -135,7 +133,7 @@ describe("enableValuableFilters", () => {
       );
 
     expect(defaultSearch(thornsOnly(81), true)).toEqual({
-      ticked: ["Armour: #", MAGIC],
+      ticked: ["Armour: #", OPEN_SLOT],
       rarity: "magic",
       itemLevel: 81,
     });
@@ -145,7 +143,7 @@ describe("enableValuableFilters", () => {
 
   it("takes a magic item as a crafting base from 3 levels below the highest useful item level", () => {
     const atLevel = (level: number) =>
-      defaultSearch(
+      tickedExplicits(
         parsed(
           MagicGoldRing.rawText.replace(
             "Item Level: 82",
@@ -153,9 +151,9 @@ describe("enableValuableFilters", () => {
           ),
         ),
         true,
-      ).rarity;
+      );
 
-    expect([atLevel(79), atLevel(78)]).toEqual(["magic", "nonunique"]);
+    expect([atLevel(79), atLevel(78)]).toEqual([[PHYSICAL], []]);
   });
 
   it("leaves a magic item that cannot be crafted on as it is", () => {
@@ -163,7 +161,7 @@ describe("enableValuableFilters", () => {
 
     expect(corrupted.isCorrupted).toBe(true);
     expect(tickedExplicits(corrupted, true)).toEqual([]);
-    expect(defaultSearch(corrupted, true).rarity).toBe("nonunique");
+    expect(defaultSearch(corrupted, true).rarity).toBe("magic");
   });
 
   it("searches a magic jewel by all its modifiers, also those that are not valuable on other items", () => {
@@ -431,12 +429,6 @@ describe("enableValuableFilters", () => {
       "#% increased Mana Regeneration Rate",
       "#% increased Light Radius",
     ]);
-  });
-
-  it("adds no rarity filter to a magic jewel, whose item level does not matter", () => {
-    expect(
-      activeStats(parsed(MagicJewel.rawText), true).map((stat) => stat.statRef),
-    ).not.toContain(MAGIC);
   });
 
   it("leaves the stats of a veiled rare off", () => {

@@ -145,22 +145,9 @@ function isMagicCraftingBase(item: ParsedItem): boolean {
   );
 }
 
-/** Returns a filter that limits the search to magic items. */
-export function magicRarityFilter(): StatFilter {
-  return {
-    tradeId: ["item.rarity_magic"],
-    text: "Rarity: Magic",
-    statRef: "Rarity: Magic",
-    disabled: false,
-    tag: FilterTag.Pseudo,
-    sources: [],
-  };
-}
-
 /**
- * Turns on each shown filter of the stats that set most of the price of a rare item or a magic crafting base, and
- * searches the magic base among magic items only. Of two kinds of damage on a rare item that builds do not use together,
- * only the better one turns on. Item rarity on a rare item turns on for its base too. Turns on every shown modifier of a
+ * Turns on each shown filter of the stats that set most of the price of a rare item or a magic crafting base. Of two
+ * kinds of damage on a rare item that builds do not use together, only the better one turns on. Item rarity on a rare item turns on for its base too. Turns on every shown modifier of a
  * magic jewel and every bonus of a rare waystone. A rare item that then has no filter on would be searched among all of
  * its kind, so its modifiers of the best tier turn on. An attribute of the best tier turns on for a rare ring.
  */
@@ -178,7 +165,6 @@ export function enableValuableFilters(
   if (item.isVeiled || (item.rarity !== ItemRarity.Rare && !isMagicBase)) {
     return;
   }
-  if (isMagicBase) filters.push(magicRarityFilter());
   const valuable = filters.filter((filter) => isValuable(filter, item));
   const leftOut = isMagicBase ? [] : mismatchedDamage(valuable);
   for (const filter of filters) {
