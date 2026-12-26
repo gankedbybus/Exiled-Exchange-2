@@ -90,6 +90,15 @@ describe("convertSettings", () => {
     expect(convertSettings(without, 1).overlayAlwaysClose).toBe(false);
   });
 
+  it("leaves out the Expedition widget that the Expedition prices replace", () => {
+    const text = theirSettings((config) => {
+      config.widgets.push({ wmId: 91, wmType: "expedition-check" });
+    });
+    const types = convertSettings(text, 1).widgets.map(({ wmType }) => wmType);
+    expect(types).not.toContain("expedition-check");
+    expect(types).toContain("price-check");
+  });
+
   it.each([
     ["th", "en"],
     ["ko", "ko"],

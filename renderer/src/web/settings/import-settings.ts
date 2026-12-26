@@ -17,6 +17,9 @@ import { findWidget } from "./utils";
 /** The last config version that means the same in both apps. Each has its own steps after it. */
 const SHARED_VERSION = 35;
 
+/** The Expedition widget of a changed copy of Exiled Exchange 2, which the Expedition prices replace. */
+const OLD_EXPEDITION_WIDGET = "expedition-check";
+
 const LANGUAGES: ReadonlySet<string> = new Set<Config["language"]>([
   "en",
   "ru",
@@ -43,6 +46,9 @@ export function convertSettings(contents: string, settingsId: number): Config {
   if (config.language !== undefined && !LANGUAGES.has(config.language)) {
     config.language = "en";
   }
+  config.widgets = config.widgets.filter(
+    (widget) => widget.wmType !== OLD_EXPEDITION_WIDGET,
+  );
   addMissingWidgets(config, defaultConfig().widgets);
   const upgraded = upgradeConfig(config);
 
