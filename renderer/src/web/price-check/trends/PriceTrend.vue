@@ -147,7 +147,7 @@ import { priceCheckConfig } from "@/web/price-check/price-check-config";
 import UiItemImg from "@/web/ui/UiItemImg.vue";
 import CoreCurrencyImg from "@/web/ui/CoreCurrencyImg.vue";
 
-const slowdown = artificialSlowdown(800);
+const slowdown = artificialSlowdown(0);
 
 export default defineComponent({
   components: {

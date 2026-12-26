@@ -130,7 +130,7 @@ import { GEM, GRANTS_REAL_SKILL } from "@/parser/meta";
 import ExtractionValue from "./ExtractionValue.vue";
 import SuggestedPrice from "./SuggestedPrice.vue";
 
-const slowdown = artificialSlowdown(900);
+const slowdown = artificialSlowdown(0);
 
 // Empty rows keep the height while a search loads, and as many as this fit in .trade-results without scrolling
 const MIN_ROWS = 17;

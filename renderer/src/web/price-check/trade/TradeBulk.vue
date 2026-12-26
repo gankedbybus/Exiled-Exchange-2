@@ -171,7 +171,7 @@ import OnlineFilter from "./OnlineFilter.vue";
 import TradeLinks from "./TradeLinks.vue";
 import { useBulkApi, useShownRows } from "./bulk-api";
 
-const slowdown = artificialSlowdown(900);
+const slowdown = artificialSlowdown(0);
 
 export default defineComponent({
   components: { OnlineFilter, TradeLinks, UiErrorBox },
