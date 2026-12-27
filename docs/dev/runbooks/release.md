@@ -7,6 +7,10 @@ maintainer's job. Every push, tag and release below needs the maintainer's go-ah
 ([AGENTS.md](../../../AGENTS.md#safety)). Setting up a machine:
 [DEVELOPING.md](../../../DEVELOPING.md).
 
+This copy is released on `gankedbybus/Exiled-Exchange-2`, which `publish` in `main/electron-builder.yml` names, so an
+installed copy never updates to the original. GitHub Actions is off there: build with `npm run package` in `main/` and
+upload the installer, its `.blockmap` and `latest.yml` by hand.
+
 Kalandra started from Exiled Exchange 2 version `0.16.3`, and its first release is `0.17.0`.
 `origin` holds 90 tags inherited from Exiled Exchange 2, the newest `v0.16.3`, and each one points
 at an Exiled Exchange 2 commit: `git ls-remote --tags --refs origin` lists them. A version whose tag

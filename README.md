@@ -20,6 +20,7 @@ This is a changed copy of Kalandra 0.27.2, made in December 2026 and not support
 - A magic item is searched among magic items, and by its open prefix or suffix.
 - The results of a price check show as soon as they arrive.
 - A hotkey checks whether an item is worth flipping on the Currency Exchange.
+- It is installed and updated from [its own releases](https://github.com/gankedbybus/Exiled-Exchange-2/releases).
 
 ## Highlights
 

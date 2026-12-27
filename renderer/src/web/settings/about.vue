@@ -7,7 +7,7 @@
       <div class="flex gap-2">
         <a
           class="border-b"
-          href="https://github.com/davidcristian/Kalandra/releases"
+          href="https://github.com/gankedbybus/Exiled-Exchange-2/releases"
           target="_blank"
           >{{ t("app.release_notes") }}</a
         >
@@ -73,7 +73,7 @@ function checkForUpdates() {
 }
 
 function openDownloadPage() {
-  window.open("https://github.com/davidcristian/Kalandra/releases");
+  window.open("https://github.com/gankedbybus/Exiled-Exchange-2/releases");
 }
 
 function quitAndInstall() {

@@ -1,5 +1,7 @@
 publish:
-  - "github"
+  provider: "github"
+  owner: "gankedbybus"
+  repo: "Exiled-Exchange-2"
 appId: "io.github.davidcristian.kalandra"
 productName: "Kalandra"
 npmRebuild: false
