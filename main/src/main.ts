@@ -20,7 +20,7 @@ import { ButtonShield } from "./windowing/ButtonShield";
 import { CursorMover } from "./windowing/CursorMover";
 import { ItemCopier } from "./windowing/ItemCopier";
 import { ReadingInput } from "./windowing/ReadingInput";
-import { READ_SCREEN_TARGET } from "../../ipc/screen-reading";
+import { readsGameWindow } from "../../ipc/screen-reading";
 import { GameWindow } from "./windowing/GameWindow";
 import { OverlayWindow } from "./windowing/OverlayWindow";
 import { GameConfig } from "./host-files/GameConfig";
@@ -117,7 +117,7 @@ void startWhenReady(
         gameCapture.handleRequest,
       );
       shortcuts.onTrigger = (target) =>
-        target !== READ_SCREEN_TARGET || gameCapture.allowOnce();
+        !readsGameWindow(target) || gameCapture.allowOnce();
       // eslint-disable-next-line no-new -- the instance listens to the page's messages from its constructor
       new ReadingInput(
         eventPipe,

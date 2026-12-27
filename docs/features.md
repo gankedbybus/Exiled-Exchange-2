@@ -60,6 +60,13 @@ Details: [Expedition prices](/expedition-prices).
 
 ![The Runeshape Combinations panel in the game, with a price beside each reward and a yellow frame around the highest](/reference-images/ExpeditionPrices.png)
 
+## Currency flip
+
+Press `F7` on the Currency Exchange while you buy an item with one currency, then while you sell it for another. Kalandra shows
+whether that has a gain. You place the orders.
+
+Details: [Currency flip](/currency-flip).
+
 ## Ritual prices
 
 Prices the items in the Favours window of a Ritual, also those you cannot afford yet: press a hotkey and click an item.

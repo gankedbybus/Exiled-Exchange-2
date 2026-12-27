@@ -45,7 +45,7 @@ app in three parts, plus a data tool and a docs site:
 Never edit, reorder or delete an existing upgrade step: a user can skip any number of versions, and every step runs
 in order from theirs. When a default leaves `defaultConfig()`, a step that copied it takes a frozen copy of that exact
 default instead, so its result stays the same. A setting that `main` needs also goes through `getConfigForHost()` into
-`HostConfig`. Reasons: [ADR-0003](docs/dev/adr/ADR-0003-config-survives-updates.md); code: [config.md](docs/dev/modules/config.md).
+`HostConfig`. Reasons: [ADR-0003](docs/dev/adr/ADR-0003-config-survives-updates.md); code: [config.md](docs/dev/modules/config.md). A setting that only this copy has gets no version ([ADR-0016](docs/dev/adr/ADR-0016-currency-flip.md)).
 
 ## Architecture rules
 

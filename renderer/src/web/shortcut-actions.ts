@@ -7,7 +7,7 @@ import type { StashSearchWidget } from "./stash-search/widget";
 import { entrySearchText } from "./stash-search/presets";
 import type { ItemCheckWidget } from "./item-check/widget";
 import type { LibraryWidget } from "./library/widget";
-import { READ_SCREEN_TARGET } from "@ipc/screen-reading";
+import { READ_EXCHANGE_TARGET, READ_SCREEN_TARGET } from "@ipc/screen-reading";
 import { overlayPrices } from "./screen-reading/price-overlay";
 import { offersCraftOfExile } from "./item-check/craft-of-exile";
 
@@ -112,6 +112,12 @@ export function hotkeyActions(config: Config): HotkeyActions {
       true,
     );
   }
+  add(
+    config.screenReading.flipKey,
+    undefined,
+    { type: "trigger-event", target: READ_EXCHANGE_TARGET },
+    true,
+  );
   for (const command of config.commands) {
     add(command.hotkey, command.buttons, {
       type: "paste-in-chat",

@@ -752,8 +752,23 @@ describe("upgradeConfig", () => {
         hideRemnantNote: false,
         showButton: true,
         buttonOnRight: false,
+        flipKey: "F7",
       });
       expect(stashPricesOf(upgraded)).not.toHaveProperty("toggleKey");
+    },
+  );
+
+  it.each([
+    ["F7 when nothing uses it", undefined, "F6", "F7"],
+    ["none when F7 is taken", undefined, "F7", null],
+    ["the one the user set", "F10", "F6", "F10"],
+    ["none after the user removed it", null, "F6", null],
+  ])(
+    "gives a config of the current version a flip hotkey: %s",
+    (_, saved, key, flipKey) => {
+      const config = asSaved(actual.defaultConfig());
+      Object.assign(config.screenReading, { key, flipKey: saved });
+      expect(upgrade(asSaved(config)).screenReading.flipKey).toBe(flipKey);
     },
   );
 
@@ -814,6 +829,7 @@ describe("upgradeConfig", () => {
       hideRemnantNote: false,
       showButton: true,
       buttonOnRight: false,
+      flipKey: "F7",
     });
   });
 

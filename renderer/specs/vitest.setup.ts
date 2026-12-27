@@ -188,6 +188,7 @@ export const defaultConfigMock = (overrides: Partial<Config> = {}) => {
       hideRemnantNote: false,
       showButton: false,
       buttonOnRight: false,
+      flipKey: null,
     },
   };
 

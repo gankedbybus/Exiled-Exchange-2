@@ -4,6 +4,7 @@ import {
   addShowButton,
   removeSearchKey,
   type ScreenReadingConfig,
+  addFlipKey,
   screenReadingDefault,
 } from "./screen-reading/settings";
 import { reactive as deepReactive, shallowRef, toRaw } from "vue";
@@ -853,6 +854,7 @@ export function upgradeConfig(_config: Config): Config {
     config.configVersion = 63;
   }
 
+  addFlipKey(config);
   return config as Config;
 }
 
@@ -881,7 +883,8 @@ function getConfigForHost(): HostConfig {
     alwaysShowOverlay: config.alwaysShowOverlay,
     hideOverlayOnBlur: config.hideOverlayOnBlur,
     stashCapture: (prices.stash && stashPrices.captureEnabled) || prices.ritual,
-    expeditionPrices: prices.expedition,
+    expeditionPrices:
+      prices.expedition || config.screenReading.flipKey !== null,
     language: config.language,
   };
 }

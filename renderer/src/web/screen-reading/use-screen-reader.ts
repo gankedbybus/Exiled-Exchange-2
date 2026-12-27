@@ -2,6 +2,7 @@ import { createGlobalState } from "@vueuse/core";
 import { computed, shallowRef, watch } from "vue";
 import {
   OPEN_BUTTON,
+  READ_EXCHANGE_TARGET,
   READ_SCREEN_TARGET,
   type ReadingButton,
   type ShownReading,
@@ -16,6 +17,7 @@ import {
   isTownOrHideout,
   useClientLog,
 } from "@/web/client-log/client-log";
+import { useCurrencyFlip } from "@/web/currency-flip/use-currency-flip";
 import { buttonRect } from "@/web/expedition-prices/price-place";
 import {
   hasButton,
@@ -63,6 +65,7 @@ export const useScreenReader = createGlobalState(() => {
   const reader = useStashReader();
   const detector = useStashDetector();
   const expedition = useExpeditionPrices();
+  const flip = useCurrencyFlip();
   const highlights = useStashHighlights();
   const pricingMode = usePricingMode();
   const viewport = useViewport();
@@ -105,6 +108,7 @@ export const useScreenReader = createGlobalState(() => {
   function close() {
     detector.hide();
     expedition.hide();
+    flip.hide();
   }
 
   /** Shows what one picture of the game window holds, and returns the note for one that holds nothing. */
@@ -207,13 +211,15 @@ export const useScreenReader = createGlobalState(() => {
       };
     }
     const buttons = button.value ? [onScreen(button.value)] : [];
-    return buttons.length > 0
+    // The panel of the flip check stays while the player picks another pair, and Escape closes it
+    return buttons.length > 0 || flip.isShown.value
       ? { buttons, closeOnClick: false, closeOnWheel: "never" }
       : null;
   });
 
   Host.onEvent("MAIN->CLIENT::widget-action", ({ target, byController }) => {
     if (target === READ_SCREEN_TARGET) void press(byController); // press() handles its own failure
+    if (target === READ_EXCHANGE_TARGET) void flip.press(); // as above
   });
   Host.onEvent("MAIN->CLIENT::last-area", ({ line }) => {
     handleLastArea(line);

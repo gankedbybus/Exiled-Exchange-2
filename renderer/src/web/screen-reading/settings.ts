@@ -10,12 +10,14 @@ export interface ScreenReadingConfig {
   showButton: boolean;
   /** Whether that button is right of the Ritual tribute and not left of it. */
   buttonOnRight: boolean;
+  /** The hotkey that checks a flip on the Currency Exchange, or null to turn that off. */
+  flipKey: string | null;
 }
 
 /** The settings of version 51, which `addScreenReading` adds. */
 type FirstScreenReading = Omit<
   ScreenReadingConfig,
-  "showButton" | "buttonOnRight"
+  "showButton" | "buttonOnRight" | "flipKey"
 > & {
   searchKey?: string | null;
 };
@@ -27,6 +29,7 @@ export function screenReadingDefault(): ScreenReadingConfig {
     hideRemnantNote: false,
     showButton: true,
     buttonOnRight: false,
+    flipKey: "F7",
   };
 }
 
@@ -79,4 +82,18 @@ export function removeSearchKey(config: {
 }): void {
   Reflect.deleteProperty(config.screenReading, "searchKey");
   Reflect.deleteProperty(config.controller.bindings, "search-rewards");
+}
+
+/**
+ * Adds the hotkey of the flip check to a saved config, or none when the config uses F7. It has no version of its own,
+ * since Kalandra's next version would have the same number (ADR-0016).
+ */
+export function addFlipKey(config: {
+  screenReading?: Partial<Pick<ScreenReadingConfig, "flipKey">>;
+}): void {
+  if (!config.screenReading || config.screenReading.flipKey !== undefined) {
+    return;
+  }
+  const usesDefaultKey = JSON.stringify(config).includes('"F7"');
+  config.screenReading.flipKey = usesDefaultKey ? null : "F7";
 }

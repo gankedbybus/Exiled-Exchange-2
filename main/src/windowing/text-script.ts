@@ -72,16 +72,30 @@ while ($null -ne ($image = [Console]::In.ReadLine())) {
       [Windows.Graphics.Imaging.BitmapPixelFormat]::Bgra8,
       [Windows.Graphics.Imaging.BitmapAlphaMode]::Premultiplied)) ([Windows.Graphics.Imaging.SoftwareBitmap])
     $result = Wait-Operation ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
+    # The places are those in the picture after Windows turned it by the angle that it saw, so they are turned back
+    $angle = 0
+    if ($null -ne $result.TextAngle) { $angle = $result.TextAngle * [Math]::PI / 180 }
+    function Get-Place($text, $words) {
+      $left = ($words | ForEach-Object { $_.BoundingRect.Left } | Measure-Object -Minimum).Minimum
+      $right = ($words | ForEach-Object { $_.BoundingRect.Right } | Measure-Object -Maximum).Maximum
+      $top = ($words | ForEach-Object { $_.BoundingRect.Top } | Measure-Object -Minimum).Minimum
+      $bottom = ($words | ForEach-Object { $_.BoundingRect.Bottom } | Measure-Object -Maximum).Maximum
+      $x = ($left + $right - $bitmap.PixelWidth) / 2
+      $y = ($top + $bottom - $bitmap.PixelHeight) / 2
+      $dx = $x * [Math]::Cos($angle) - $y * [Math]::Sin($angle) - $x
+      $dy = $x * [Math]::Sin($angle) + $y * [Math]::Cos($angle) - $y
+      @{ text = $text; left = $left + $dx; right = $right + $dx; top = $top + $dy; bottom = $bottom + $dy }
+    }
     $lines = @(foreach ($line in $result.Lines) {
-      $top = ($line.Words | ForEach-Object { $_.BoundingRect.Top } | Measure-Object -Minimum).Minimum
-      $bottom = ($line.Words | ForEach-Object { $_.BoundingRect.Bottom } | Measure-Object -Maximum).Maximum
-      @{ text = $line.Text; top = $top; bottom = $bottom }
+      $place = Get-Place $line.Text $line.Words
+      $place.words = @(foreach ($word in $line.Words) { Get-Place $word.Text @($word) })
+      $place
     })
     $reading = @{ lines = $lines }
   } catch {
     $reading = @{ error = $_.Exception.Message }
   }
-  [Console]::Out.WriteLine((ConvertTo-Json -Compress $reading))
+  [Console]::Out.WriteLine((ConvertTo-Json -Compress -Depth 5 $reading))
 }
 `;
 }

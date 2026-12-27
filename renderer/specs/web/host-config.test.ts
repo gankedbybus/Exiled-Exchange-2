@@ -100,8 +100,16 @@ describe("the settings that pushHostConfig() sends to main", () => {
   it("sends no Expedition prices while the price overlay is off", () => {
     const config = actual.defaultConfig();
     widgetOf<PriceCheckWidget>(config, "price-check").expeditionPrices = true;
+    config.screenReading.flipKey = null;
 
     expect(pushedHostConfig(config).expeditionPrices).toBe(false);
+  });
+
+  it("lets main read the game window for the flip check alone", () => {
+    const config = actual.defaultConfig();
+    config.screenReading.flipKey = "F7";
+
+    expect(pushedHostConfig(config).expeditionPrices).toBe(true);
   });
 
   it.each([

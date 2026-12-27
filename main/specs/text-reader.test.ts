@@ -14,7 +14,12 @@ import { textScript } from "../src/windowing/text-script";
 import { FakeServer } from "./fake-server";
 
 const PLATFORM = process.platform;
-const LINE = { text: "1x Chaos Orb", top: 4, bottom: 16 };
+const PLACE = { left: 2, right: 90, top: 4, bottom: 16 };
+const LINE = {
+  text: "Chaos",
+  ...PLACE,
+  words: [{ text: "Chaos", ...PLACE }],
+};
 const IMAGE = "cG5n";
 
 function onPlatform(platform: NodeJS.Platform) {
@@ -136,7 +141,7 @@ describe("TextReader", () => {
     reader.update(false, "en");
 
     expect(await answer).toEqual([
-      { id: 1, result: { error: "the Expedition prices are off" } },
+      { id: 1, result: { error: "no setting that reads text is on" } },
     ]);
     expect(logger.lines).toEqual([]);
   });
@@ -145,7 +150,7 @@ describe("TextReader", () => {
     const { reader, shell, ask } = createReader();
     reader.update(false, "en");
     expect(await ask(1)).toEqual([
-      { id: 1, result: { error: "the Expedition prices are off" } },
+      { id: 1, result: { error: "no setting that reads text is on" } },
     ]);
 
     reader.update(true, "en");

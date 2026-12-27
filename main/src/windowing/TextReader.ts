@@ -6,7 +6,7 @@ import { ProgramTimeout, startLineProgram } from "./line-program";
 import { textScript } from "./text-script";
 
 const TIMEOUT_MS = 15_000;
-const OFF = "the Expedition prices are off";
+const OFF = "no setting that reads text is on";
 
 /** Returns the full path of the PowerShell that every Windows has, so no program of that name elsewhere runs. */
 export function powerShellPath(systemRoot = "C:\\Windows"): string {
@@ -21,6 +21,9 @@ function isLine(value: unknown): value is TextLine {
   const line = value as Partial<Record<keyof TextLine, unknown>>;
   return (
     typeof line.text === "string" &&
+    typeof line.left === "number" &&
+    typeof line.right === "number" &&
+    Array.isArray(line.words) &&
     typeof line.top === "number" &&
     typeof line.bottom === "number"
   );
@@ -46,7 +49,7 @@ export function parseReading(output: string): TextReading {
 }
 
 /**
- * Reads the text of the images the overlay page sends, on Windows while the Expedition prices are on, and keeps none.
+ * Reads the text of the images the overlay page sends, on Windows while a setting that reads text is on, and keeps none.
  * PowerShell runs as long as the setting is on, since its start takes about 500 ms and a reading about 10.
  */
 export class TextReader {

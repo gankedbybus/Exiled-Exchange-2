@@ -16,7 +16,7 @@ game window ([stash-detection.md](stash-detection.md)) and prices the names, and
 - `read(frame)` returns whether the frame shows the panel: one row names an item of the game data. It shows its prices, or hides
   them when the frame shows no panel or the list that they already show.
 - `OVERLAY->MAIN::read-text` sends `id` and `image`, a PNG in base64. `MAIN->OVERLAY::text-read` answers with the `id`
-  and a `TextReading`: `lines`, each with `text`, `top` and `bottom` in pixels of the image, or `error`.
+  and a `TextReading`: `lines`, each with `text`, its place in pixels of the image and its `words`, or `error`.
 
 ## The page (`renderer/src/web/expedition-prices/`)
 

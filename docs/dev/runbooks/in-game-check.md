@@ -241,7 +241,7 @@ General, sets another path), and uses Alt when the file does not set it
 ## 9. Expedition prices
 
 - **Setting:** **Enable price overlay**, and **Enable Expedition prices (Windows)** on the Expedition prices page. Save.
-- **Press and see:** the steps of [host task 022](../host/tasks/022-expedition-prices.md#steps).
+- **Press and see:** the steps of [host task 022](../host/tasks/022-expedition-prices.md#steps). Then `F7` on the Currency Exchange ([currency-flip.md](../modules/currency-flip.md)).
 - **Logs:** `warn [renderer] Cannot read the game window: <message>`, and `error [TextReader]` lines.
 
 ## After the check

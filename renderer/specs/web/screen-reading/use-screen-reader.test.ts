@@ -880,4 +880,21 @@ describe("the prices that a controller asks for", () => {
     await nextTick();
     expect([rows.value, focusEvents()]).toEqual([[], [TO_GAME]]);
   });
+
+  it("keeps the panel of the flip check at a click, and hides it when main closes it", async () => {
+    await start();
+    const { useCurrencyFlip } = await import(
+      "@/web/currency-flip/use-currency-flip"
+    );
+    const flip = useCurrencyFlip();
+    flip.isShown.value = true;
+    await nextTick();
+    expect(lastShown()).toMatchObject({
+      closeOnClick: false,
+      closeOnWheel: "never",
+    });
+
+    await receive("MAIN->OVERLAY::close-reading", undefined);
+    expect(flip.isShown.value).toBe(false);
+  });
 });

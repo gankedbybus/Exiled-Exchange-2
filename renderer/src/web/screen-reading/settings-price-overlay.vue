@@ -41,6 +41,11 @@
         </button>
       </div>
     </div>
+    <div class="mb-1 flex items-center">
+      <label class="flex-1">{{ t("currency_flip.key") }}</label>
+      <hotkey-input v-model="flipKey" />
+    </div>
+    <div class="mb-4 italic text-gray-500">{{ t("currency_flip.help") }}</div>
     <ui-checkbox class="mb-1" v-model="alternativePricing">{{
       t("price_overlay.alternative")
     }}</ui-checkbox>
@@ -93,6 +98,7 @@ export default defineComponent({
         () => bindingModel(() => props.config.controller, "read-screen"),
         "value",
       ),
+      flipKey: configModelValue(() => props.config.screenReading, "flipKey"),
       showButton: configModelValue(
         () => props.config.screenReading,
         "showButton",
