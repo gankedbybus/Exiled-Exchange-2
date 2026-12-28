@@ -1,13 +1,13 @@
 # The committed augment lines have a socketBound field that nothing reads
 
 **Status:** done 2026-12-22
-**Area:** dataparser
-**Origin:** [dataParser/src/services/augment_builder.py](../../../../dataParser/src/services/augment_builder.py)
+**Area:** gamedata
+**Origin:** [tools/gamedata/src/services/augment_builder.py](../../../../tools/gamedata/src/services/augment_builder.py)
 **Verified:** 2026-12-22
 
 Each augment line in the committed `items.ndjson` has `socketBound`: `true` on 20 lines in English,
 such as Atziri's Soul Core of Alacrity and the Aldur cores, and `false` on 495. The data tool does
-not write it, and `AugmentLineData` in `renderer/src/assets/data/interfaces.ts` does not declare it,
+not write it, and `AugmentLineData` in `app/renderer/src/assets/data/interfaces.ts` does not declare it,
 so no code reads it. `AugmentEditor.vue` reads `socketBound` of an `EditorItem`, which no code sets,
 so the editor never marks an augment as bound to its socket. The `Legacy of #` stat also has a
 `trade.count` that nothing reads and the tool does not write.

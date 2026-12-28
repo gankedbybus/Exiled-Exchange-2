@@ -1,31 +1,31 @@
 # The config: Config.ts defines it, ConfigStore stores it
 
 **Purpose.** The config is every setting Kalandra keeps for a user: the overlay key, the chat commands, the
-league, the language, and each widget's settings and position. `renderer/src/web/Config.ts` defines it, gives its
-defaults and upgrades a saved one, and `main/src/host-files/ConfigStore.ts` reads and writes it as
+league, the language, and each widget's settings and position. `app/renderer/src/web/Config.ts` defines it, gives its
+defaults and upgrades a saved one, and `app/main/src/host-files/ConfigStore.ts` reads and writes it as
 `apt-data/config.json` (`%APPDATA%\kalandra\apt-data\config.json` on Windows). Users install a new version over the
 old one and keep that file, so a saved config must survive every update: this is
-[the one hard rule](../../../AGENTS.md#the-one-hard-rule), and
+[the one hard rule](../../../app/AGENTS.md#the-one-hard-rule), and
 [ADR-0003](../adr/ADR-0003-config-survives-updates.md) gives its reasons. The flow from file to settings is in
 [architecture.md](../architecture.md#the-config-from-file-to-settings).
 
 ## Public contract
 
-`renderer/src/web/Config.ts`:
+`app/renderer/src/web/Config.ts`:
 
 - `Config` is the type of the whole config. Its fields: `configVersion`, `leagueId?`, `overlayKey`,
-  `overlayBackground`, `overlayBackgroundClose`, `overlayAlwaysClose`, `alwaysShowOverlay`, `disableSettingsAnimation`, `hideOverlayOnBlur`, `restoreClipboard`,
+  `overlayBackground`, `overlayBackgroundClose`, `overlayAlwaysClose`, `alwaysShowOverlay`, `disableSettingsAnimation`, `autoSaveSettings`, `hideOverlayOnBlur`, `restoreClipboard`,
   `showAttachNotification`, `commands` (each with `text`, `hotkey` and `send`), `clientLog`, `gameConfig`,
   `windowTitle`, `logKeys`, `alternativePricing`, `accountName`, `stashScroll`, `language`, `preferredTradeSite`, `realm`, `fontSize`,
-  `widgets`, `enableAlphas`, `alphas` (the experimental features turned on: `library`),
+  `widgets`, `logItems` (whether the Library widget can write items to a CSV file), `exactGemLevels`,
   `tipsFrequency` (a `TipsFrequency`) and `readClientLog`.
-- `defaultConfig()` returns a new default config with `configVersion` 61. Among its defaults: `overlayKey` is
+- `defaultConfig()` returns a new default config with `configVersion` 73. Among its defaults: `overlayKey` is
   `Shift + Space`, `windowTitle` is `Path of Exile 2`, `language` is `en`, `realm` is `pc-ggg`, `fontSize` is 16,
-  `stashScroll` is true, and `restoreClipboard`, `alwaysShowOverlay`, `hideOverlayOnBlur`, `readClientLog` and `enableAlphas` are false.
+  `stashScroll`, `restoreClipboard` and `autoSaveSettings` are true, and `alwaysShowOverlay`, `hideOverlayOnBlur`, `readClientLog` and `logItems` are false.
   `commands` has six entries: `/hideout` on `F5`, `/exit` on `F9`, and `@last ty`, `/invite @last`,
   `/tradewith @last` and `/hideout @last` with no hotkey. `widgets` has one `initInstance()` of each single
   instance widget and the `defaultInstances()` of each multi instance one, in the order of
-  `renderer/src/web/overlay/widget-registry.ts`, with `wmId` numbered from 1.
+  `app/renderer/src/web/overlay/widget-registry.ts`, with `wmId` numbered from 1.
 - `upgradeConfig(config)`, exported for the tests, runs each `if (config.configVersion < N)` step in order on a parsed config.
   A step sets what version N added and ends with `config.configVersion = N`. A step that adds a widget adds that
   widget's default instance from `defaultConfig()` with the next free `wmId`, and takes the index to insert at from
@@ -33,19 +33,19 @@ old one and keep that file, so a saved config must survive every update: this is
   `< 45` step appends its widget.
   `defaultConfig()` has no image strip and no Delve grid, so the `< 3` step takes its `Cheat sheets` strip, with
   the Path of Exile 1 syndicate sheet, and its Delve grid from `cheatSheetsDefault()` and `delveGridDefault()` in
-  `renderer/src/web/removed-widgets.ts`. `DelveGridWidget` there is the type the `< 16` step reads. The `< 30`
+  `app/renderer/src/web/removed-widgets.ts`. `DelveGridWidget` there is the type the `< 16` step reads. The `< 30`
   step takes its library widget from `libraryDefaultWithModOptions()` in
-  `renderer/src/web/library/saved-mod-options.ts`, the default of version 42, whose profile has the `modOpts`
+  `app/renderer/src/web/library/saved-mod-options.ts`, the default of version 42, whose profile has the `modOpts`
   that the `< 33` step sets. `LibraryWidgetWithModOptions` there is the type the `< 33` step reads.
-- `repairSavedConfig(config)` in `renderer/src/web/config-repair.ts` is what the `< 36` step runs. It sets
+- `repairSavedConfig(config)` in `app/renderer/src/web/config-repair.ts` is what the `< 36` step runs. It sets
   `overlayAlwaysClose` to false when it is missing, since no step adds it to a config from Awakened PoE Trade. It
   keeps the first library widget, which the settings window and the hotkeys read, and removes the others: a v0.14.0
   install saved version 29 with its library widget, so the `< 30` step added a second one. When neither the library
   nor the XP tracker follows item search, as in some configs from before version 12, it moves both there.
-- `nameDefaultMarksByRef(config)` in `renderer/src/web/map-check/saved-marks.ts` is what the `< 37` step runs. Map
+- `nameDefaultMarksByRef(config)` in `app/renderer/src/web/map-check/saved-marks.ts` is what the `< 37` step runs. Map
   check marks name a modifier by its stat ref from version 37 on, and older ones by its text in the language of that
   time. The step names the four default marks of earlier versions, which are English text, by ref. The other marks
-  need the game data, which loads after `upgradeConfig()`, so `renderer/src/main.ts` converts them after each data
+  need the game data, which loads after `upgradeConfig()`, so `app/renderer/src/main.ts` converts them after each data
   load ([renderer-widgets.md](renderer-widgets.md#invariants)).
 - `addKeysWithoutStep(config, defaults)` in `config-repair.ts` is what the `< 38` step runs. Awakened PoE Trade
   added `language`, `restoreClipboard`, `clientLog`, `gameConfig` and two hotkeys to its defaults without a new
@@ -53,26 +53,26 @@ old one and keep that file, so a saved config must survive every update: this is
   the item check `craftOfExileKey`, the Delve grid `toggleKey` and the item search `ocrGemsKey` to their values in
   `defaultConfig()` where the saved config has none, and keeps a saved value, `null` included. `defaultConfig()`
   has no Delve grid, so the step sets its `toggleKey` to `undefined`, which the saved file leaves out.
-- `namePresetEntries(config, englishDefaults)` in `renderer/src/web/stash-search/presets.ts` gives each stash
+- `namePresetEntries(config, englishDefaults)` in `app/renderer/src/web/stash-search/presets.ts` gives each stash
   search entry whose text is one of the English defaults the `preset` that makes it search that game text in the
   game language ([renderer-widgets.md](renderer-widgets.md#stash-search-presets)). It keeps the entry's text. The
   `< 39` step names `Currency`, `"Rarity: Normal"` and `Trials:`, and the `< 40` step `"Martial Weapon"` and
   `"Waystone Tier"` (`ENGLISH_DEFAULTS_40`).
 - `removePathOfExile1Widgets(config)` in `removed-widgets.ts` is what the `< 41` step runs. It removes every
   `delve-grid` widget and every image strip image whose `url` is `syndicate.jpg`, the Path of Exile 1 sheet that
-  `renderer/public/images/` no longer has. A strip whose only images were that sheet goes too when its title is
+  `app/renderer/public/images/` no longer has. A strip whose only images were that sheet goes too when its title is
   `Cheat sheets`, the default strip's, or empty, a strip added from the menu; a strip the user named or emptied
   stays. An uploaded image is named by its MD5 hash, so the step keeps every image the user added.
-- `moveMartialWeaponAugments(config)` in `renderer/src/web/price-check/saved-augments.ts` is what the `< 42` step
+- `moveMartialWeaponAugments(config)` in `app/renderer/src/web/price-check/saved-augments.ts` is what the `< 42` step
   runs. The item editor saved the martial weapon set of augments under `maritalWeapon`, while the price check reads
   `martialWeapon`. On each price check widget the step moves that set to `martialWeapon` and removes the old key.
   A `martialWeapon` set that is already there stays, since it is the one the price check applied.
-- `removeModOptions(config)` in `renderer/src/web/library/saved-mod-options.ts` is what the `< 43` step runs. It
+- `removeModOptions(config)` in `app/renderer/src/web/library/saved-mod-options.ts` is what the `< 43` step runs. It
   deletes `modOpts`, mod options that no code read, from each profile of each library widget and keeps the other
   profile fields. A library widget without profiles, and a profile that is not an object, stay as they are.
 - The `< 44` step sets `suggestedPrice` to true on each price check widget that has no value for it, so the
   estimated value is on after an update, as in a new config.
-- The `< 45` step passes `stashPricesDefault()` from `renderer/src/web/stash-prices/widget.ts` to `addNewWidget()` in
+- The `< 45` step passes `stashPricesDefault()` from `app/renderer/src/web/stash-prices/widget.ts` to `addNewWidget()` in
   `missing-widgets.ts`, which appends it with the next free `wmId` unless the config has a stash prices widget. It
   is off and has `menu::skip` ([renderer-stash-prices.md](renderer-stash-prices.md)).
 - The `< 46` and `< 47` steps run `addDetectionSettings()` and `addHighlightSettings()` from
@@ -80,8 +80,8 @@ old one and keep that file, so a saved config must survive every update: this is
   null and `gridCorrection` in pixels with 0 for each value, then `highlightValuable` and `highlightTrash` true, `trashThreshold` 1 `chaos` and `alignmentView` false. The `< 48` step
   runs `addWaystoneMarks()` in `map-check/saved-marks.ts`: Gold found and Abyss marks get a copy under their Waystone ref.
   The `< 49` step sets `expeditionPrices` of a price check widget to false ([expedition-prices.md](expedition-prices.md)),
-  `addQuadTab()` in `< 50` sets a stash prices widget's `quadTab` to false, and `addScreenReading()` in `< 51` moves its `toggleKey` to `screenReading`.
-  `< 53` sets `showReferral` to true, and `addControllerConfig()` in `< 54` adds `controller` with the buttons of `< 52`, and `addOverlayButtons()` in `< 55` gives the overlay key L3 and R3 when both are free. `< 56` sets `alternativePricing` to false, and `< 57` `screenReading.showButton` to true. `< 58` removes `screenReading.searchKey` and its controller buttons, `< 59` sets `ritualPrices` to false, `< 60` `alwaysShowOverlay` to false, `< 61` `disableSettingsAnimation` to false, `< 62` `screenReading.buttonOnRight` to false, and `addPriceOverlay()` in `< 63` `priceOverlay` to whether any prices over the game are on.
+  `addQuadTab()` in `< 50` sets a stash prices widget's `quadTab` to false, `addTabPlace()` in `< 64` its `folderTab` to true and `controllerLayout` to false, and `addScreenReading()` in `< 51` moves its `toggleKey` to `screenReading`.
+  `< 53` sets `showReferral` to true, and `addControllerConfig()` in `< 54` adds `controller` with the buttons of `< 52`, and `addOverlayButtons()` in `< 55` gives the overlay key L3 and R3 when both are free. `< 56` sets `alternativePricing` to false, and `< 57` `screenReading.showButton` to true. `< 58` removes `screenReading.searchKey` and its controller buttons, `< 59` sets `ritualPrices` to false, `< 60` `alwaysShowOverlay` to false, `< 61` `disableSettingsAnimation` to false, `< 62` `screenReading.buttonOnRight` to false, and `addPriceOverlay()` in `< 63` `priceOverlay` to whether any prices over the game are on. `resetUnusedFolder()` in `< 65` sets `folderTab` to false while stash prices are off and the grid correction is 0, since a config in use keeps its place. `< 66` removes `showReferral`, `< 67` sets `autoSaveSettings` to false, `< 68` replaces `enableAlphas` and `alphas` by `logItems`, `< 69` sets `exactGemLevels` to false, and `addSearchDefaults()` in `< 70` replaces the price check's `rememberCurrency` and `rememberListingType` by `defaultCurrency` and `listingType`. `< 71` sets the item check `filterBladeKey` to null, `< 72` the price check `showItemCheck` to false, and `addMaxItems()` in `< 73` the stash prices `maxItems` to the slots of a regular or a quad tab.
 - `initConfig()` loads the config at start and listens for `MAIN->CLIENT::config-changed`. With no contents from
   main it uses `defaultConfig()`, and otherwise `upgradeConfig()` of the parsed file. `Host.configProblem` keeps
   the `ConfigProblem` main sent, and `LoadingAnimation.vue` names it, with the file's path, in the banner it shows
@@ -104,14 +104,14 @@ old one and keep that file, so a saved config must survive every update: this is
   applies it and hides the window before it calls `saveConfig()`, so the save is sent at once
   ([architecture.md](../architecture.md#the-config-from-file-to-settings)). `settings/draft.ts` holds the copy. While the window is open, Language and Preferred trade site also go into the
   current config, so the window's text switches at once and **Refresh** on its Price check page uses the new trade
-  site. Closing the window without Save puts back the old values. `settings/hotkey-conflicts.ts` runs
+  site. Closing the window without Save puts back the old values. With `autoSaveSettings` on, `useAutosave()` in `settings/autosave.ts` runs `applySettings()` instead, which keeps the window open: 500 ms after the last change, or after the user leaves the text field, and at once when the window closes. An imported config waits for Save. `settings/hotkey-conflicts.ts` runs
   `shortcutActions()` on the copy, and `HotkeyInput.vue` outlines in red a field whose hotkey another action has,
   or that main did not register for the saved config (`Host.unregisteredHotkeys`), with a tooltip for the reason.
 - `updateConfig(config)` replaces the current config with a deep copy and sets the page's root font size from
   `fontSize`. `validFontSize()` in `settings/font-size.ts` first limits `fontSize` to 10 to 40 px, and replaces a
   value that is not a number, such as text an older Settings field saved, with 16.
 - `saveConfig()` sends `CLIENT->MAIN::save-config` with `JSON.stringify(AppConfig())` when the config differs
-  from the last one sent or received, and does nothing while an exclusive widget is shown.
+  from the last one sent or received, and does nothing while an exclusive widget is shown. It also takes another config, which `applySettings()` uses for the one with the Settings window closed. `initConfig()` skips a `config-changed` with the page's own save.
 - `pushHostConfig()` sends `CLIENT->MAIN::update-host-config` with `getConfigForHost()`, which builds the
   `HostConfig` main reads: every hotkey as a `ShortcutAction`, and the settings main uses. `shortcutActions(config)`
   in `shortcut-actions.ts` builds the hotkey list from any config, so the Settings window can check its edited copy.
@@ -120,7 +120,7 @@ old one and keep that file, so a saved config must survive every update: this is
   otherwise `tradeHost(language, realm)` from `trade-host.ts`, the site for `language`, with `pathofexile.tw` for
   `cmn-Hant` on the `pc-garena` realm. `tradeSite(config)` returns the site that links open, undefined on `pc-garena`.
 
-`renderer/src/web/overlay/widgets.ts` and the widget folders:
+`app/renderer/src/web/overlay/widgets.ts` and the widget folders:
 
 - `Widget` has the fields the overlay manages for every widget: `wmId`, `wmType`, `wmTitle`, `wmWants` (`show` or
   `hide`), `wmZorder` (a number, `exclusive` or `null`) and `wmFlags`. Each widget's config type extends it:
@@ -129,7 +129,7 @@ old one and keep that file, so a saved config must survive every update: this is
   `StashPricesWidget` in the `widget.ts` of their folders. A widget's defaults are in its component's `initInstance()` or
   `defaultInstances()` ([renderer-widgets.md](renderer-widgets.md)).
 
-`main/src/host-files/ConfigStore.ts`:
+`app/main/src/host-files/ConfigStore.ts`:
 
 - `ConfigStore` keeps the file at `apt-data/config.json` under Electron's `userData` folder. `load()` returns a
   `LoadedConfig`: the file's text, or `null` when there is no file, and `problem` null. Any other read error, such as
@@ -153,11 +153,11 @@ old one and keep that file, so a saved config must survive every update: this is
 
 ## Invariants
 
-- A change to the config shape follows [the one hard rule](../../../AGENTS.md#the-one-hard-rule). A widget's
+- A change to the config shape follows [the one hard rule](../../../app/AGENTS.md#the-one-hard-rule). A widget's
   default goes in its `initInstance()` or `defaultInstances()`, which `defaultConfig()` calls.
 - `defaultConfig()` returns `configVersion` 51, so the next step is `if (config.configVersion < 52)`, ending with
   `config.configVersion = 52`, and `defaultConfig()` then returns 52. No `< 20` and no `< 34` step exists. The code between the `< 21` and `< 22` steps runs on every
-  load and sets three fields when they are missing: `rememberCurrency` on the price check widget, `enableHotkeys`
+  load and sets two fields when they are missing: `enableHotkeys`
   on each stash search widget, and `logKeys`.
 - The `< 29` step sets `tipsFrequency` to Never on every config older than version 29, which Exiled Exchange 2
   v0.12.x and earlier saved, while `defaultConfig()` gives Normal. Those users see no tips until they change the
@@ -193,21 +193,21 @@ old one and keep that file, so a saved config must survive every update: this is
   only `HostConfig`. A setting main needs goes through `getConfigForHost()` into `HostConfig` ([ipc.md](ipc.md)).
 - No `config.json` is committed to the repo ([AGENTS.md](../../../AGENTS.md#safety)).
 
-**Dependencies.** `HostConfig` and `ShortcutAction` from `ipc/types.ts`, `Host` from
-`renderer/src/web/background/IPC.ts`, `logToMain()` from `background/log-to-main.ts`, the widget registry for the
+**Dependencies.** `HostConfig` and `ShortcutAction` from `app/ipc/types.ts`, `Host` from
+`app/renderer/src/web/background/IPC.ts`, `logToMain()` from `background/log-to-main.ts`, the widget registry for the
 default widgets, `vue` and `fast-deep-equal`.
-`ConfigStore` uses Electron's `app` and Node's `fs/promises`, and takes `ServerEvents` from `main/src/server.ts` and
-the `Logger` from `main/src/RemoteLogger.ts`. Its tests also pass the file functions (`ConfigFiles`) and the wait
+`ConfigStore` uses Electron's `app` and Node's `fs/promises`, and takes `ServerEvents` from `app/main/src/server.ts` and
+the `Logger` from `app/main/src/RemoteLogger.ts`. Its tests also pass the file functions (`ConfigFiles`) and the wait
 between rename retries.
 
-**Tests.** `renderer/specs/vitest.setup.ts` replaces `@/web/Config` with a mock in every test: `AppConfig()` returns the
+**Tests.** `app/renderer/specs/vitest.setup.ts` replaces `@/web/Config` with a mock in every test: `AppConfig()` returns the
 config `defaultConfigMock()` builds, a typed `Config` literal with `configVersion` 99999999 and only the price check
 widget, so `tsc` fails on it when a new required `Config` field is missing from it. `priceCheckWidgetMock()` builds that
 widget with the settings a test passes, as in `setupTests({ widgets: [priceCheckWidgetMock({ apiLatencySeconds: 2 })]
-})`. `renderer/specs/web/widget-registry.test.ts` loads the real module with `vi.importActual`, checks the widgets of
+})`. `app/renderer/specs/web/widget-registry.test.ts` loads the real module with `vi.importActual`, checks the widgets of
 `defaultConfig()` and checks that the mock has each top-level field of `defaultConfig()`.
-`renderer/specs/web/config-upgrade.test.ts` runs the real `upgradeConfig()` on the saved configs in
-`renderer/specs/saved-configs/`: a new install's config of versions 2, 16, 25, 28, 32 and 36, each built from the
+`app/renderer/specs/web/config-upgrade.test.ts` runs the real `upgradeConfig()` on the saved configs in
+`app/renderer/specs/saved-configs/`: a new install's config of versions 2, 16, 25, 28, 32 and 36, each built from the
 defaults at that version's commits, with a changed league, hotkeys and widget position. It checks that each ends at the
 current version with every key of `defaultConfig()`, gets the default of each key the `< 38` step sets, keeps the user's
 choices, and runs each step once and in order, with the same result when every version in between saved the file. It
@@ -232,19 +232,18 @@ one with `modOpts`, and that a version 2 config without its map check widget and
 grid still throw. It reads the `log-entry` events that `initConfig()` sends: a config one version above the current one,
 with a field and a widget the app does not have, loads unchanged and sends one warning with both numbers, and a saved or
 current config sends none. It takes the last step version from `defaultConfig()`, so a new step needs no change to the
-spec. `renderer/specs/web/host-config.test.ts` sets configs with the real `updateConfig()` and checks the `HostConfig`
-that `pushHostConfig()` sends: each field, from the config and its price check and library widgets, and `libraryAlpha`,
-which is true only when `enableAlphas` is on and `alphas` includes `library`.
-`renderer/specs/web/settings/save-settings.test.ts` runs `saveSettings()` on the real module and checks that Save sends
-`save-config` with the edited copy and the window hidden, then `update-host-config`.
-`renderer/specs/web/shortcut-actions.test.ts` checks the hotkey list that `shortcutActions()` builds.
-`renderer/specs/web/config-repair.test.ts` checks `repairSavedConfig()` on the widget lists that the `< 29` and `< 30`
-steps left in saved configs, and `renderer/specs/web/map-check-marks.test.ts` checks `nameDefaultMarksByRef()`, and
+spec. `app/renderer/specs/web/host-config.test.ts` sets configs with the real `updateConfig()` and checks the `HostConfig`
+that `pushHostConfig()` sends: each field, from the config and its price check and library widgets.
+`app/renderer/specs/web/settings/save-settings.test.ts` runs `saveSettings()` on the real module and checks that Save sends
+`save-config` with the edited copy and the window hidden, then `update-host-config`. `autosave.test.ts` beside it runs the automatic saving on that module.
+`app/renderer/specs/web/shortcut-actions.test.ts` checks the hotkey list that `shortcutActions()` builds.
+`app/renderer/specs/web/config-repair.test.ts` checks `repairSavedConfig()` on the widget lists that the `< 29` and `< 30`
+steps left in saved configs, and `app/renderer/specs/web/map-check-marks.test.ts` checks `nameDefaultMarksByRef()`, and
 `trade-host.test.ts` beside it the host `tradeHost()` and the site `tradeSite()` return for each language and realm.
-`main/specs/ConfigStore.test.ts` checks `ConfigStore` in a temporary folder: the order of its reads and writes, a write
+`app/main/specs/ConfigStore.test.ts` checks `ConfigStore` in a temporary folder: the order of its reads and writes, a write
 that stops partway, a rename that fails while another program has the file open, with the 750 ms of retries on a fake
 clock and the log line of each failed save, a dev run's own file and its copy of `config.json`, a `config.json` that is
 not a JSON object and one whose move to a backup fails, a `config.json` that is a folder, and a read that fails with
-`EBUSY`, after which no save replaces the file until a read succeeds. `main/specs/start-server.test.ts` reads `GET
-/config` after a `save-config` message, and `renderer/specs/web/host-events.test.ts` checks that `Host.getConfig()`
+`EBUSY`, after which no save replaces the file until a read succeeds. `app/main/specs/start-server.test.ts` reads `GET
+/config` after a `save-config` message, and `app/renderer/specs/web/host-events.test.ts` checks that `Host.getConfig()`
 keeps the `ConfigProblem`.

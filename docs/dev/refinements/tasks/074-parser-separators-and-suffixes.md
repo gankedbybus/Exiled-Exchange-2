@@ -2,7 +2,7 @@
 
 **Status:** open
 **Area:** parser
-**Origin:** [renderer/src/parser/advanced-mod-desc.ts](../../../../renderer/src/parser/advanced-mod-desc.ts)
+**Origin:** [app/renderer/src/parser/advanced-mod-desc.ts](../../../../app/renderer/src/parser/advanced-mod-desc.ts)
 **Verified:** 2026-10-26
 
 The parser reads these parts of copied item text with string literals, and no `client_strings.js`
@@ -17,7 +17,7 @@ of the nine languages has a key for any of them:
 | `", "` | `parseWeapon()` in `Parser.ts` | the damage ranges of the elemental, fire, cold and lightning damage lines |
 | `"S"` | `parseAugmentSockets()` in `Parser.ts` | the sockets after `SOCKETS`, one letter each |
 
-The game export of 2026-10-26 in `dataParser/data/vendor/tables/<Language>/ClientStrings.json` has
+The game export of 2026-10-26 in `tools/gamedata/data/vendor/tables/<Language>/ClientStrings.json` has
 three strings of a `{ ... }` modifier line, and two of them differ by language:
 
 | Game string | Text | Languages |
@@ -32,7 +32,7 @@ the tags of a Traditional Chinese line as one tag, and the em dash split does no
 Japanese roll increase, if the copied text uses these strings. `MODIFIER_INCREASED` already reads
 the Japanese text after its `"- "`. No `ClientStrings` row in any language holds a modifier type
 suffix, the braces, the `", "` between damage ranges or the socket letter `S`. The non-English item
-texts in `renderer/specs/Parser/items.ts` are normal and unique items without modifier lines,
+texts in `app/renderer/specs/Parser/items.ts` are normal and unique items without modifier lines,
 sockets or elemental damage, so no test shows how another language writes these parts.
 
 What remains:
@@ -40,13 +40,13 @@ What remains:
 1. [Host task 015](../../host/tasks/015-other-game-languages.md) records copied text of a weapon
    with runes in its sockets, elemental damage and modifiers, one with catalyst quality in Japanese
    and one with tags in Traditional Chinese. That text becomes parser cases under
-   `renderer/specs/Parser/`, and a literal it shows to be the same in every language is listed in
+   `app/renderer/specs/Parser/`, and a literal it shows to be the same in every language is listed in
    ADR-0007.
 2. With the maintainer's go-ahead for a data update
    ([runbooks/game-data-update.md](../../runbooks/game-data-update.md)), the tag separator becomes
    a client string: an entry for `AdvancedModDisplayTagSeparator` in
-   `dataParser/src/constants/client_string_data.py`, a `TranslationDict` key in
-   `renderer/src/assets/data/interfaces.ts`, and one new line in each `client_strings.js`, such as
+   `tools/gamedata/src/constants/client_string_data.py`, a `TranslationDict` key in
+   `app/renderer/src/assets/data/interfaces.ts`, and one new line in each `client_strings.js`, such as
    `MODIFIER_TAG_SEPARATOR: ', ',` in eight languages and `MODIFIER_TAG_SEPARATOR: ',',` in
    `cmn-Hant`. `parseModInfoLine()` then splits the tags with it. The key and the line need the
    data update in the same commit, because the tool's tests require every key it writes to be a

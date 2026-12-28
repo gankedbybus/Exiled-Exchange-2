@@ -15,31 +15,28 @@ The widget reads the game's log file, `Client.txt`, which the game writes while 
 default.
 
 1. Open the overlay, click the cog icon in the main button bar to open the Settings window, and go to `Leveling`.
-2. Check `Allow reading of Client.txt file` and click `Save`.
+2. Click `Allow`, and then `Save`.
 3. Open the overlay and click `XP` in the main button bar.
 
-![The PoE log file field and the Allow reading of Client.txt file checkbox](/reference-images/LevelingSettings1.png)
-
-The same checkbox and the `PoE log file` field are also on the `General` page. The `XP` button is in the main button
+`Allow` checks `Allow reading of Client.txt file` on the `General` page, and is gone once it is checked. The `XP` button is in the main button
 bar only while `Allow reading of Client.txt file` is checked and saved. A click on `Save` while it is unchecked also
-hides the widget. Checking it again and clicking `Save` adds the button back, and Kalandra reads the log again.
+hides the widget. Checking it again and clicking `Save` if it shows adds the button back, and Kalandra reads the log again.
 
 ### Find the log file
 
-When `PoE log file` is empty, Kalandra looks for `Client.txt` in the default game folders of Windows and Linux,
-which [Settings](/settings#general) lists. On macOS it has no default folder, so enter the full path of your
-`Client.txt` in `PoE log file` and click `Save`.
+When `PoE log file` is empty, Kalandra looks for `Client.txt` in the default game folders, which
+[Settings](/settings#general) lists. It uses the one that the game wrote last. When yours is somewhere else, enter its full path in `PoE log file` on the `General`
+page and click `Save` if it shows.
 
 If the widget does not update, open the Settings window and go to `Debug`:
 
 - `No log file found` means that Kalandra can read `Client.txt` in none of these folders. A line before it,
   `Cannot read a default log file: <reason>`, names a file that exists but that Kalandra cannot read, such as one
   with the code `EACCES` when Kalandra has no permission to read it.
-- `Found 2 log files, please enter one into settings:` means that both the standalone and the Steam file exist.
 - `Failed to watch file: <reason>` means that Kalandra could not open the log file. The reason starts with an error
   code, such as `ENOENT` when the file does not exist or `EACCES` when Kalandra has no permission to read it.
 
-In each case, enter the full path of your `Client.txt` in `PoE log file` and click `Save`. Each click on `Save`
+In both cases, enter the full path of your `Client.txt` in `PoE log file` and click `Save` if it shows. Each click on `Save`
 looks for the file again, even when the field has not changed, for example after the game has created the file.
 
 ### What Kalandra reads
@@ -56,9 +53,9 @@ When Kalandra fails to read a line, it skips the line and reads the lines after 
 starts writes `Skipped a Client.txt line that failed: <reason>` to the `Debug` page.
 [Report it on GitHub](https://github.com/davidcristian/Kalandra/issues) with the lines of that page.
 
-Kalandra does not store the log. If you also turn on the experimental `Item Data Collection` feature, Kalandra writes
-the events it reads, such as level ups, area changes and deaths, to `client-log.ndjson` in the output folder of that
-feature. By default this is the `apt-data\csv-data` folder of Kalandra's data folder (`%APPDATA%\kalandra` on
+Kalandra does not store the log. If you also turn on `Enable the Library widget`, Kalandra writes
+the events it reads, such as level ups, area changes and deaths, to `client-log.ndjson` in the output folder of
+the Library widget. By default this is the `apt-data\csv-data` folder of Kalandra's data folder (`%APPDATA%\kalandra` on
 Windows). [Client log file](/client-log-parser) describes the file.
 
 ## Read the widget

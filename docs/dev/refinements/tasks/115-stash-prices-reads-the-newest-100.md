@@ -1,9 +1,9 @@
 # The stash prices reader reads only the newest 100 listings of an account
 
-**Status:** declined 2026-10-29
+**Status:** done 2026-12-27
 **Area:** trade
-**Origin:** [renderer/src/web/stash-prices/stash-reader.ts](../../../../renderer/src/web/stash-prices/stash-reader.ts)
-**Verified:** 2026-10-29
+**Origin:** [app/renderer/src/web/stash-prices/stash-reader.ts](../../../../app/renderer/src/web/stash-prices/stash-reader.ts)
+**Verified:** 2026-12-27
 
 The reader searches every listing of the account without a price, sorted by the time the trade site
 indexed it, and a search returns at most 100 ids with `total` the full count. When `total` is above
@@ -17,7 +17,7 @@ not change when an item moves. The category list saved on 2026-10-25 has 10 cate
 `sanctum.relic` without a parent, and 53 subcategories, 23 of them weapons. Five subcategories are
 named "Any", such as `weapon.onemelee`, which suggests their listings are also in other subcategories.
 A check of 1373 listings then sends 11 to 64 searches, by how they spread, and 138 fetch requests.
-The site's limits of 2026-10-28, in `renderer/specs/web/stash-prices/fake-trade-site.ts`, allow 15
+The site's limits of 2026-10-28, in `app/renderer/specs/web/stash-prices/fake-trade-site.ts`, allow 15
 searches a minute, 60 in 5 minutes and 600 in 3 hours, and 100 fetches in 5 minutes and 1000 in 3
 hours. At the 10 minute interval that is 198 to 1152 searches and 2484 fetches in 3 hours, against a
 default budget of 400, and the user's price checks fail with `Retry after N seconds` while a check
@@ -43,3 +43,7 @@ list from the site's data once, not from a list in the code.
 - 2026-10-29: Declined. The maintainer chose to keep reading the newest 100 listings, since a split
   costs more searches and fetches a check than the site allows. The panel now tells the user to price
   the items in their other public tabs, or make those tabs private, to read them all.
+- 2026-12-27: Done another way, since the maintainer found 100 too few. A live test showed that a search now returns 50
+  ids, that the site fetches a listing by its id without its search, with `gone` on a sold one, that gems and currency have
+  item level 0, and that listings of the same second come in no fixed order. The reader now keeps the older listings of the
+  tab, and **Load all** splits the search once (ADR-0012, decision 10).

@@ -2,7 +2,7 @@
 
 **Status:** done 2026-10-26
 **Area:** data
-**Origin:** [renderer/src/assets/data/index.ts](../../../../renderer/src/assets/data/index.ts)
+**Origin:** [app/renderer/src/assets/data/index.ts](../../../../app/renderer/src/assets/data/index.ts)
 **Verified:** 2026-10-26
 
 A stat's `ref` is its English text, which code uses to name the stat in every language through
@@ -28,7 +28,7 @@ that language, and shows as outdated there. The default mark `#% maximum Player 
 of them.
 
 The data tool now writes the English stat list in every language
-([dataparser.md](../../modules/dataparser.md#outputs)), and `dataParser/tests/test_main.py` checks
+([gamedata.md](../../modules/gamedata.md#outputs)), and `tools/gamedata/tests/test_main.py` checks
 it on the game export and trade data of 25 Oct 2026. Compared with a build of the same inputs
 without that change, it changes these `stats.ndjson` lines, by ref:
 

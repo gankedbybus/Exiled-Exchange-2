@@ -33,8 +33,8 @@ Details: [Price check](/price-check). For a private league, see [Private leagues
 
 ## Item info
 
-Shows a summary of the item under the cursor, such as weapon DPS, with buttons that open the item on the wiki, PoEDB or
-Craft of Exile, or search your stash for its base type. It has no default hotkey: set one in Settings, Hotkeys,
+Shows a summary of the item under the cursor, such as weapon DPS, with buttons that open the item on the wiki, PoEDB,
+Craft of Exile or FilterBlade, or search your stash for its base type. It has no default hotkey: set one in Settings, Hotkeys,
 **Map check / Item info**. Each button can also have its own hotkey in Settings, Item info.
 
 Details: [Item info](/item-info).
@@ -151,10 +151,10 @@ Details: [Extra widgets](/extra-widgets).
 
 ## Item data
 
-Item Data Collection is an experimental feature that adds the Library widget, which collects crafting results. Start
+The Library widget collects crafting results. Start
 a session in the widget, and each press of its **Log item to csv** hotkey adds the item under the cursor to the
-session's CSV file. The feature is off until you turn on **Enable experimental features** and then
-**Item Data Collection** in Settings, General. A book icon in the main button bar then shows the widget. While the
+session's CSV file. The feature is off until you turn on
+**Enable the Library widget** in Settings, General. A book icon in the main button bar then shows the widget. While the
 feature is on and Kalandra reads `Client.txt`, Kalandra also writes the entries it reads from that log to
 `client-log.ndjson` in the same folder.
 
@@ -168,7 +168,8 @@ Details: [Settings](/settings#hotkeys).
 
 ## Settings
 
-Press `Shift + Space` and click the cog icon in the main button bar to open the Settings window. Right-click the
-Kalandra icon in the system tray for its menu, which also opens the config folder and quits Kalandra.
+Press `Shift + Space` and click the cog icon in the main button bar to open the Settings window. Without the game,
+right-click the Kalandra icon in the system tray and click **Settings**. The same menu opens the config folder and quits
+Kalandra.
 
 Details: [Settings](/settings) and [Command-line options](/cmd-flags).

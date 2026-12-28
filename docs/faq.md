@@ -6,7 +6,7 @@ title: FAQ
 
 ### Where can I change the settings and the league?
 
-In Path of Exile 2, press the overlay key (`Shift + Space` by default) and click the cog icon. The league is on the
+In Path of Exile 2, press the overlay key (`Shift + Space` by default) and click the cog icon, or click **Settings** in the [tray menu](/settings#tray-menu). The league is on the
 **Price check** page. A click on the title bar of the price check window opens that page directly.
 [Settings](/settings) describes every page.
 
@@ -132,7 +132,7 @@ page. Its **Language** setting must match the game's language. Another game lang
 that language before Kalandra can read its items. A translation of the interface alone is not enough.
 
 The interface text of each language is in
-[`renderer/public/data`](https://github.com/davidcristian/Kalandra/tree/master/renderer/public/data), one
+[`app/renderer/public/data`](https://github.com/davidcristian/Kalandra/tree/master/app/renderer/public/data), one
 `app_i18n.json` per language. Text missing from a language shows in English.
 
 ### Why does the price check show another item with the same name?

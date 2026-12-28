@@ -1,9 +1,9 @@
-# renderer/src/web/price-check: filters, trade queries and price estimates
+# app/renderer/src/web/price-check: filters, trade queries and price estimates
 
 **Purpose.** The price check widget shows a parsed item, turns it into search filters for the official trade site,
 sends the search and lists the cheapest offers, and shows an estimate from Kalandra's price file. The trade site is
-the Path of Exile trade website on one of the official hosts in `PROXY_HOSTS` (`main/src/proxy.ts`), with its API
-under `/api/trade2/`. The price file is the hourly JSON file that `priceService/` builds from poe.ninja for each
+the Path of Exile trade website on one of the official hosts in `PROXY_HOSTS` (`app/main/src/proxy.ts`), with its API
+under `/api/trade2/`. The price file is the hourly JSON file that `services/prices/` builds from poe.ninja for each
 league ([price-service.md](price-service.md)). This doc also covers the background modules the window reads:
 `web/background/Prices.ts`, `price-source.ts` and `Leagues.ts`. Every request below to another host goes through
 `Host.proxy("<host>/<path>")`, which fetches `/proxy/<host>/<path>` from main with the `x-kalandra-proxy` header
@@ -13,7 +13,7 @@ that the route needs ([main.md](main.md)).
 
 ### The window
 
-- [PriceCheckWindow.vue](../../../renderer/src/web/price-check/PriceCheckWindow.vue) is the widget: wmType
+- [PriceCheckWindow.vue](../../../app/renderer/src/web/price-check/PriceCheckWindow.vue) is the widget: wmType
   `price-check`, one instance, `exclusive` z-order, flags `hide-on-blur` and `menu::skip` ([renderer-widgets.md](renderer-widgets.md)). It handles `MAIN->CLIENT::item-text` with target `price-check`.
   It parses the text with `parseClipboard` unless the event has a ready `item`, as the item search widget sends.
   When the item is valid, it calls `queuePricesFetch()`. It ends below its content, whose listings scroll after 17.5 rows.
@@ -23,7 +23,7 @@ that the route needs ([main.md](main.md)).
   After the auto-hide key the window sends `OVERLAY->MAIN::track-area` with its screen area, the hold key and a distance,
   which main uses to hide the window or give it the focus ([main.md](main.md)). `window-area.ts` computes the window's
   side and place, inside the overlay at any size ([overlay-placement.md](overlay-placement.md)).
-- [CheckedItem.vue](../../../renderer/src/web/price-check/CheckedItem.vue) builds the presets for each item with
+- [CheckedItem.vue](../../../app/renderer/src/web/price-check/CheckedItem.vue) takes the listing type and currency of `search-defaults.ts` and builds the presets for each item with
   `presetOptions()` (`preset-options.ts`), chooses the search API with `apiToSatisfySearch`, and either searches at
   once or waits for the Search button. `apiToSatisfySearch` returns `trade` when a stat filter is enabled. For a
   divination card or a map with a stack size filter, it returns `bulk` when that filter is enabled. Otherwise it
@@ -85,7 +85,7 @@ that the route needs ([main.md](main.md)).
 | `Cache.ts` | keeps a search, fetch or exchange result for 300 seconds (`CACHE_TTL`) from its last write, keyed by a SHA-1 of the request (`object-hash`); `requestResults` clears its cache and the pending deletions when the core currency changes |
 | `TradeListing.vue`, `TradeBulk.vue` | the result lists; an error from the trade site is shown with its message and a "Browser" button, which always opens the search in the built-in browser, since the trade requests use that browser's cookies |
 | `listing-markers.ts` | `listingMarkers(listing, showSeller)`: the "You", "in demand" and "Gone" markers of a listing, shown after its listed time, or after its seller when "Show seller" is set |
-| `suggested-price.ts`, `SuggestedPrice.vue` | `suggestPrice(listings, matched)` for the "Experimental" estimated value line over the listing table: it counts each seller once at the cheapest listing, leaves out the user's listings and a listing that is not instant buyout below 40% of the median, weighs each by its age (half the weight at the middle age of the sellers, at most 12 hours), and returns the prices at 25% of the weight, never the cheapest seller's alone, and at 10% and 50% as the range, with a reliability (`high` from 15 sellers when the range top is at most 1.25 times its bottom and the search matched at most 1000 listings, `medium` from 8 at 3, else `low`), or null for fewer than 3 sellers. `suggestedPriceText` writes the price and each end of the range in Divine Orbs from about one on, else in Chaos Orbs from about one on, else in the core currency. The line shows only while `suggestedPriceEnabled()` in `price-check-config.ts` is true (`suggestedPrice` on the price check widget, on by default), and not for a stackable item or while no rates are loaded. With it on, `CheckedItem.vue` also passes `valuableSelected` to `createPresets`, and `enableValuableFilters` in `filters/value-filters.ts` turns on the shown explicit, fractured and desecrated filters of a rare's stats in `VALUABLE_STATS`, at any tier (without those that `mismatchedDamage()` in `filters/mismatched-damage.ts` returns: the worse of attack damage and damage that those attacks do not use), and those of a modifiable magic item at most 3 levels below its `maxUsefulItemLevel`, with a `Rarity: Magic` filter that the user can turn off, and `enableBaseItemLevel` turns on the item level of such a magic item without one of those stats, and every explicit modifier of a magic jewel is on, and those of a rare jewel in `VALUABLE_JEWEL_STATS` too, and so are the bonuses of a rare waystone (`isWaystoneBonus`), and the tier 1 modifiers of a rare without any filter on; `specs/web/price-check/filters/value-filters.test.ts` checks it with real gloves, a real magic ring and a real magic body armour |
+| `suggested-price.ts`, `SuggestedPrice.vue` | `suggestPrice(listings, matched)` for the "Experimental" estimated value line over the listing table: it counts each seller once at the cheapest listing, leaves out the user's listings and a listing that is not instant buyout below 40% of the median, weighs each by its age (half the weight at the middle age of the sellers, at most 12 hours), and returns the prices at 25% of the weight, never the cheapest seller's alone, and at 10% and 50% as the range, with a reliability (`high` from 15 sellers when the range top is at most 1.25 times its bottom and the search matched at most 1000 listings, `medium` from 8 at 3, else `low`), or null for fewer than 3 sellers. `suggestedPriceText` writes the price and each end of the range in Divine Orbs from about one on, else in Chaos Orbs from about one on, else in the core currency. The line shows only while `suggestedPriceEnabled()` in `price-check-config.ts` is true (`suggestedPrice` on the price check widget, on by default), and not for a stackable item or while no rates are loaded. With it on, `CheckedItem.vue` also passes `valuableSelected` to `createPresets`, and `enableValuableFilters` in `filters/value-filters.ts` turns on the shown explicit, fractured and desecrated filters of a rare's stats in `VALUABLE_STATS`, at any tier (without those that `mismatchedStats()` in `filters/mismatched-stats.ts` returns: the worse of attack damage and damage that those attacks do not use, and of Minion Skills levels and stats of the player's own hits), and those of a modifiable magic item at most 3 levels below its `maxUsefulItemLevel`, with a `Rarity: Magic` filter that the user can turn off, and `enableBaseItemLevel` turns on the item level of such a magic item without one of those stats, and every explicit modifier of a magic jewel is on, and those of a rare jewel in `VALUABLE_JEWEL_STATS` too, and so are the bonuses of a rare waystone (`isWaystoneBonus`), and the tier 1 modifiers of a rare without any filter on; `specs/web/price-check/filters/value-filters.test.ts` checks it with real gloves, a real magic ring and a real magic body armour |
 | `trade-page.ts` | `searchPage()` and `exchangePage()` describe a trade site page. `defaultBrowserLink(page)` returns its address on the site from `tradeSite()`, with the id of a search already sent, or else the query as gzip in URL-safe base64: that site ignores the `q` parameter and writes its own addresses this way (read in its script on 2026-12-23). `builtInBrowserLink(page)` returns the old `/trade2/` address on `getTradeEndpoint()`, since the searches use the sign-in of that host |
 | `TradeLinks.vue` | the "Trade" button, which opens the same search on the trade site with `window.open`; with "Enable builtin browser" (`builtinBrowser`) on, it opens the built-in browser and a second button opens the search outside |
 | `RateLimiterState.vue` | the "Rate limiting" button, which shows each limiter's use and queue (`showRateLimitState`) |
@@ -155,7 +155,7 @@ otherwise the first. A failed load is logged with `console.warn` and `logToMain(
 
 ## Invariants
 
-- **Every search, fetch and exchange request waits on its limiter set** (AGENTS.md, and the reasons in
+- **Every search, fetch and exchange request waits on its limiter set** (app/AGENTS.md, and the reasons in
   [ADR-0005](../adr/ADR-0005-proxy-hosts-and-trade-rate-limits.md)). The request calls
   `RateLimiter.waitMulti(RATE_LIMIT_RULES.<SET>)` before it is sent and `adjustRateLimits(set, response.headers)`
   after. Each set starts as one request per 5 seconds; the headers `x-rate-limit-rules`, `x-rate-limit-<rule>` and
@@ -177,7 +177,7 @@ otherwise the first. A failed load is logged with `console.warn` and `logToMain(
 - **Prices come only from the price file** ([ADR-0006](../adr/ADR-0006-own-price-service.md)). No code here
   requests poe.ninja. `findPriceByQuery` links the item to its poe.ninja page in the selected league, which the
   price trend opens with `window.open` on a click, and finds no price while no league is selected.
-- **The price file's key order and file names are shared with `priceService/`**: see
+- **The price file's key order and file names are shared with `services/prices/`**: see
   [why the key order is a format](price-service.md#why-the-key-order-is-a-format) and
   [the files](price-service.md#the-files).
 - **Trade responses are untrusted.** `readTradeData()` in `trade/trade-response.ts` reads the search, fetch,
@@ -193,16 +193,16 @@ otherwise the first. A failed load is logged with `console.warn` and `logToMain(
   search that a newer one replaced, and a currency tab that it loads later, change neither the shown result nor its
   error when they end.
 - **`pathofexile-trade.ts` is 1816 lines** (2026-10-27,
-  `wc -l renderer/src/web/price-check/trade/pathofexile-trade.ts`). New, separable code goes in a new file and is
+  `wc -l app/renderer/src/web/price-check/trade/pathofexile-trade.ts`). New, separable code goes in a new file and is
   called from it (AGENTS.md, rule 6).
 
 **Dependencies.** The parser ([renderer-parser.md](renderer-parser.md)); the `price-check` widget config
 (`PriceCheckWidget` in `overlay/widgets.ts`) and the `leagueId`, `language`, `realm`, `preferredTradeSite` and
 `accountName` settings ([config.md](config.md)); the `/proxy` route and `PROXY_HOSTS` in main ([main.md](main.md));
-the price file ([price-service.md](price-service.md)); `renderer/public/data/namespaceMap.json`. Libraries:
+the price file ([price-service.md](price-service.md)); `app/renderer/public/data/namespaceMap.json`. Libraries:
 neverthrow, `object-hash`, `luxon`, `@vueuse/core`.
 
-**Tests.** `npx vitest run` in `renderer/`, after `npm run make-index-files`. `specs/web/price-check/filters/`
+**Tests.** `npx vitest run` in `app/renderer/`, after `npm run make-index-files`. `specs/web/price-check/filters/`
 covers the unidentified filters of `createFilters`, the ascendancy points of trials, which items get the base item
 tab, the missing fractured rules, the pseudo stats and the rounding of rolls in `filters/util.ts`.
 `stat-filter-rolls.test.ts` there runs `createPresets` on real copied items and checks the search range of rare and

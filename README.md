@@ -1,6 +1,6 @@
-# ![Mirror of Kalandra](./renderer/public/icon.png) Kalandra
+# ![Mirror of Kalandra](./app/renderer/public/icon.png) Kalandra
 
-[![GitHub Downloads (specific asset, latest release)](https://img.shields.io/github/downloads/davidcristian/Kalandra/latest/Kalandra-Setup-0.27.2.exe?style=plastic)](https://tooomm.github.io/github-release-stats/?username=davidcristian&repository=Kalandra)
+[![GitHub Downloads (specific asset, latest release)](https://img.shields.io/github/downloads/davidcristian/Kalandra/latest/Kalandra-Setup-0.28.0.exe?style=plastic)](https://tooomm.github.io/github-release-stats/?username=davidcristian&repository=Kalandra)
 [![GitHub Tag](https://img.shields.io/github/v/tag/davidcristian/Kalandra?style=plastic&label=latest%20version)](https://github.com/davidcristian/Kalandra/releases/latest)
 [![GitHub commits since latest release (branch)](https://img.shields.io/github/commits-since/davidcristian/Kalandra/latest/master?style=plastic)](https://github.com/davidcristian/Kalandra/commits/master/)
 [![license: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-3b82f6)](LICENSE)
@@ -10,12 +10,14 @@ A Path of Exile 2 overlay for price checking items, with widgets for maps, stash
 Kalandra continues [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2) by Kvan7, which is a fork of
 [Awakened PoE Trade](https://github.com/SnosMe/awakened-poe-trade) by SnosMe.
 
+This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
+
 The only official download sites are <https://davidcristian.github.io/Kalandra/download> and
 <https://github.com/davidcristian/Kalandra/releases>. Any other location is not official and may be malicious.
 
 ## Changes in this copy
 
-This is a changed copy of Kalandra 0.27.2, made in December 2026 and not supported by its author:
+This is a changed copy of Kalandra 0.28.0, made in December 2026 and not supported by its author:
 
 - A magic item is searched among magic items, and by its open prefix or suffix.
 - The results of a price check show as soon as they arrive.
@@ -67,7 +69,7 @@ Kalandra installs beside both and keeps its settings in its own folder. The
 
 ### Development
 
-See [DEVELOPING.md](./DEVELOPING.md) to run and build the app, and [docs/dev/](./docs/dev/index.md) for the
+See [developing.md](./docs/dev/developing.md) to run and build the app, and [docs/dev/](./docs/dev/index.md) for the
 architecture, the decisions and the module docs. The rules every change follows are in [AGENTS.md](./AGENTS.md).
 
 ### Acknowledgments

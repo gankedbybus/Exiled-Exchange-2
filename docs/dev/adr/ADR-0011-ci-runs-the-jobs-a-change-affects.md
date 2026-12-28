@@ -12,12 +12,12 @@ the script does not know.
 
 ## Decision
 
-**1. `scripts/ci_paths.py` maps each changed path to the jobs it affects.** The Changed paths job of `test.yml`
+**1. `tools/scripts/ci_paths.py` maps each changed path to the jobs it affects.** The Changed paths job of `test.yml`
 lists the paths with `git diff --name-only --no-renames`, from the merge base for a pull request and from the push's
 `before` commit for a push, and passes them to the script. Each of the Tests, Price service, Scripts, Docs and Data
 tool jobs runs only when a path affects it. Reason: a change to the docs alone runs the docs build alone, and the
 rules are Python with a unit test, not a list inside the workflow that nothing checks. `--no-renames` lists a moved
-file under its old and its new path, because git otherwise prints only the new one, and a file moved out of `main/`
+file under its old and its new path, because git otherwise prints only the new one, and a file moved out of `app/main/`
 must still run the main tests.
 
 **2. The first matching rule applies, and every job runs when no rule matches, no diff can be read or Changed paths
@@ -27,7 +27,7 @@ Each job's `if` starts with `!cancelled()` and runs the job when `needs.changes.
 path that nobody listed, such as a new top-level folder, must not skip the tests it can break, and a failed Changed
 paths job must not skip the jobs that a required check names.
 
-**3. A change to a workflow or to `scripts/` runs every job.** Reason: those files decide what CI runs, including
+**3. A change to a workflow or to `tools/scripts/` runs every job.** Reason: those files decide what CI runs, including
 this script.
 
 **4. Lint & Format runs on every push.** Reason: its pre-commit hooks include the checks that read every file of the
@@ -53,12 +53,13 @@ before any setup.
 
 ## Consequences
 
-- A push that changes only `docs/dev/` or a markdown file at the repo root runs Changed paths and Lint & Format.
-  `AGENTS.md` is the exception: it also runs Scripts, whose tests read its banned words table and its scope list.
+- A push that changes only `docs/dev/` or a markdown file at the repo root, `app/AGENTS.md` or
+  `services/AGENTS.md` runs Changed paths and Lint & Format.
+  The root `AGENTS.md` is the exception: it also runs Scripts, whose tests read its banned words table and its scope list.
   So does `docs/dev/refinements/index.md`, whose task template a Scripts test reads.
-- A new folder runs every job until a rule names it. A change to `ipc/` runs both halves of Tests, and a change to
+- A new folder runs every job until a rule names it. A change to `app/ipc/` runs both halves of Tests, and a change to
   `namespaceMap.json` or the price service's fixtures runs the renderer tests and the price service. A change to
-  `renderer/src/assets/data/interfaces.ts` or `renderer/src/web/trade-host.ts` runs the renderer tests and the Data
+  `app/renderer/src/assets/data/interfaces.ts` or `app/renderer/src/web/trade-host.ts` runs the renderer tests and the Data
   tool, whose tests read both files.
 - The Build and Docs workflows keep their own `paths` filters ([architecture.md](../architecture.md#ci)).
 - A push to `master` that starts Build runs the jobs of `test.yml` twice: the affected ones in `test.yml`'s own run

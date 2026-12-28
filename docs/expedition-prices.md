@@ -12,9 +12,9 @@ Korean and Traditional Chinese, Windows needs the [text recognition of that lang
 
 ## Turn it on
 
-Press the overlay key (`Shift + Space` by default), click the cog icon, and on the **Price overlay** page check
-**Enable price overlay**. The first time, this turns on the stash, Expedition and Ritual prices. To have only some of them,
-uncheck the others on their own pages. Click **Save**.
+Press the overlay key (`Shift + Space` by default), click the cog icon, and on the **Price overlay** page click **Allow**, so
+Kalandra can read the game's log file (`Client.txt`), and check **Enable price overlay**. The first time, this turns on the stash, Expedition and Ritual prices. To have only some of them,
+uncheck the others on their own pages. Click **Save** if it shows.
 
 Open a Remnant in the game and press the hotkey **Show / hide prices**, `F6` by default. The prices show right of the
 panel in less than a second. They go at any click, when you scroll, press `Esc` or enter another area. After you
@@ -54,16 +54,21 @@ nothing shows there.
 The price file has no price for most gems, so the key press that reads the panel also starts a trade search for each of
 them, from the top. The other rows have their prices at once and do not wait for the gems.
 
-- **A spinner with `searching`**: this gem's search runs now. **`waiting`**: it is searched after the ones above it.
+- **A spinner with `searching`**: this gem's search runs now. **`next in 12s`**: the first gem that waits, with
+  the time until its search, which the trade site's limits can make longer. **`waiting`**: it is searched after the ones above it, or your
+  price check goes first.
 - The price is the [estimated value](/suggested-price) of the cheapest listings. A `Skill Level 20` gem is compared with
-  gems of level 20 and up, and a gem without a level in the panel with every level of it.
+  gems of level 20 and up, a gem below level 19 with every level of it, and a gem without a level in the panel with every level of it.
 - **`few listings`**: fewer than three sellers list the gem, so there is no value to estimate.
 - **`search limit reached`**: the searches of the last 6 hours reached **Max trade searches per 6 hours** on the
-  [Price overlay](/settings#price-overlay) page. Set it to 0 to turn the gem searches off.
+  [Stash prices](/stash-prices#settings) page. Set it to 0 to turn the gem searches off.
 
 A gem takes one search, at most one every 3 seconds, and its price is kept for an hour. Hiding the prices stops the
 searches that still wait. Your price checks go first: no gem is searched while the price check is open, and the gems
 always leave a few searches free for you.
+
+**Look up exact gem levels instead of greater than or equal**, on the **Expedition prices** settings page, compares a gem only
+with gems of its own level. It is off by default. Early in a league, few gems have a high level, and an exact level may be worth more.
 
 ### Search the gems one by one
 
@@ -80,14 +85,15 @@ The [rules for apps](https://www.pathofexile.com/developer/docs) of Grinding Gea
 per key press, so Kalandra never looks at the game by itself. For each press it takes one picture of the game window,
 ends the capture at once, looks for the rows of the panel, cuts out the names of the rewards and lets the text
 recognition built into Windows read them on your PC. That runs in a Windows PowerShell process, which uses about 100 MB
-of memory while the setting is on.
+of memory while the setting is on. On a PC where PowerShell is blocked or removed, the Expedition prices do not work, and a
+message says so. The [stash prices](/stash-prices) work without it, except for pricing items one by one with a controller.
 
 - It captures the game window alone, not your screen, other windows or its own overlay.
 - The picture stays in memory for that moment. It is not stored, logged or sent to another computer.
 - It never presses a key and never clicks for this.
 - Holding the hotkey counts as one press, and so does a second press within a second.
-- In towns and hideouts the hotkey is for the [stash prices](/stash-prices#show-the-prices). Kalandra knows the area only
-  with **Allow reading of Client.txt file** on, and otherwise looks for the panel first and then for your stash tab.
+- In towns and hideouts the hotkey is for the [stash prices](/stash-prices#show-the-prices). Kalandra knows the area from
+  the game's log file. Elsewhere it looks for the panel first and then for your stash tab.
 
 Windows can draw a yellow border around the game for a moment while Kalandra takes the picture.
 

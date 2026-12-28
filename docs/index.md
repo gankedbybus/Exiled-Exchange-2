@@ -47,8 +47,8 @@ issue on [GitHub](https://github.com/davidcristian/Kalandra/issues).
   from.
 - [Estimated value](/suggested-price): an experimental price, range and reliability worked out from the trade
   listings of a price check.
-- [Item info](/item-info): a summary of an item, such as weapon DPS, with buttons that open it on the wiki, PoEDB or
-  Craft of Exile.
+- [Item info](/item-info): a summary of an item, such as weapon DPS, with buttons that open it on the wiki, PoEDB,
+  Craft of Exile or FilterBlade.
 - [Map check](/map-check): marks the waystone mods you set as dangerous, warning or good.
 - [Private leagues](/private-leagues): price checking in a private league through the built-in browser.
 
@@ -65,7 +65,7 @@ issue on [GitHub](https://github.com/davidcristian/Kalandra/issues).
   far you are from the level penalty.
 - [Extra widgets](/extra-widgets): the Image strip, Stopwatch, Notepad and Item search widgets.
 - [Chat commands](/chat-commands): send a chat command, such as `/hideout`, with one key.
-- [Item data](/item-data): an experimental widget that records crafting results to a CSV file.
+- [Item data](/item-data): a widget that records crafting results to a CSV file.
 - [Client log file](/client-log-parser): the format of `client-log.ndjson`, the file in which Kalandra stores the
   entries it reads from the game's log file.
 

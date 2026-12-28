@@ -2,19 +2,19 @@
 
 **Status:** done 2026-10-26
 **Area:** config
-**Origin:** [main/src/host-files/ConfigStore.ts](../../../../main/src/host-files/ConfigStore.ts)
+**Origin:** [app/main/src/host-files/ConfigStore.ts](../../../../app/main/src/host-files/ConfigStore.ts)
 **Verified:** 2026-10-26
 
-This can break the hard rule in [AGENTS.md](../../../../AGENTS.md#the-one-hard-rule): a user's saved
+This can break the hard rule in [app/AGENTS.md](../../../../app/AGENTS.md#the-one-hard-rule): a user's saved
 config must survive every update. `ConfigStore.load()` wraps `fs.readFile` in an empty `catch {}`
 and returns `null` for every error. A missing `config.json` and one that exists but cannot be read
 for a moment, for example while an antivirus scan or a sync tool locks it, both reach the renderer
 as `null`.
 
-`initConfig()` in `renderer/src/web/Config.ts` treats `null` as a first start and applies
+`initConfig()` in `app/renderer/src/web/Config.ts` treats `null` as a first start and applies
 `defaultConfig()`. `_lastSavedConfig` starts as `null`, so the first `saveConfig()` always sends the
 config to main. The overlay calls `saveConfig()` when its window loses focus (the `blur` listener in
-`renderer/src/web/overlay/OverlayWindow.vue`), and `ConfigStore.save()` then writes the defaults
+`app/renderer/src/web/overlay/OverlayWindow.vue`), and `ConfigStore.save()` then writes the defaults
 over the user's file.
 
 Done looks like: `load()` tells a missing file (`ENOENT`) apart from every other error and passes

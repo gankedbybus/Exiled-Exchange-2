@@ -1,6 +1,6 @@
-# main/: the Electron main process
+# app/main/: the Electron main process
 
-**Purpose.** `main/` is the Electron main process, the only part of Kalandra with operating system access
+**Purpose.** `app/main/` is the Electron main process, the only part of Kalandra with operating system access
 ([ADR-0004](../adr/ADR-0004-process-boundary.md)). It registers the hotkeys, presses keys in the game, reads the
 clipboard, places the overlay window over the game window, reads and writes the files under `apt-data`, follows
 the game's log, serves the renderer page over HTTP and forwards the page's requests to the outside hosts. The map
@@ -9,7 +9,7 @@ of the whole app is [architecture.md](../architecture.md), the messages main exc
 
 ## Public contract
 
-The entry, the server and the app services, in `main/src/`:
+The entry, the server and the app services, in `app/main/src/`:
 
 - `main.ts`, bundled into `dist/main.js`, takes Electron's single instance lock, turns off hardware acceleration except
   on macOS and turns on Electron's sandbox. It passes the startup to `startWhenReady()` in `startup.ts`, which on macOS
@@ -29,7 +29,7 @@ The entry, the server and the app services, in `main/src/`:
   messages takes `ServerEvents` in its constructor rather than importing `server.ts`. Every HTTP route listens on
   `httpRoutes`, never on `server`: `server` passes a request on only when `isAllowedRequest()` accepts it, and returns
   403 otherwise. Each response it passes on has the page's `Content-Security-Policy` header from
-  `renderer/content-security-policy.ts`. `addFileUploadRoutes()` and `HttpProxy` take `httpRoutes`. The static route
+  `app/renderer/content-security-policy.ts`. `addFileUploadRoutes()` and `HttpProxy` take `httpRoutes`. The static route
   answers every path the other routes do not, so no request is left without a response. The target `"broadcast"` sends
   to every client, and `"last-active"` to the last active client: the one that connected or sent
   `CLIENT->MAIN::used-recently` last, or the one client left after a close, for which main emits `used-recently` with
@@ -68,8 +68,8 @@ The entry, the server and the app services, in `main/src/`:
 - `RemoteLogger.ts`: `Logger.write(message)` prefixes the local time, adds the line to `history`, which keeps the last
   1000 entries (`HISTORY_ENTRIES`), and broadcasts `MAIN->CLIENT::log-entry`. `logRejection(logger, source, action)`
   returns a `.catch()` handler that writes `error [<source>] Cannot <action>: <message>`. Callers start a message with
-  its level (`info`, `warn`, `error` or `debug`), and most add a `[Component]` tag after it. Only the path lines that
-  `GameLogWatcher` writes after its `Found 2 log files` error have no level. The Debug settings page shows the log.
+  its level (`info`, `warn`, `error` or `debug`), and most add a `[Component]` tag after it.
+  The Debug settings page shows the log.
 - `host-config.ts`: `passHostConfig(server, services)` passes each `HostConfig` field to the service that uses it
   ([ipc.md](ipc.md#public-contract)), and logs a failed `GameLogWatcher` restart as `error [GameLogWatcher] Cannot ...`.
 - `renderer-log.ts`: `logRendererEntries(server, logger)`, which `main.ts` calls after it creates the `Logger`, writes
@@ -83,9 +83,9 @@ The entry, the server and the app services, in `main/src/`:
   whenever it is set. The constructor's optional `platform` defaults to `process.platform`, so a test can pass one. An
   `error` event logs `error [AppUpdater] Update failed:` and the first line of the error's message, since the next lines
   are response headers, which can contain cookies. A check that fails without an `error` event logs the same line.
-- `AppTray.ts`: `AppTray` shows the tray icon (tooltip `Kalandra v<version>`) and its menu: Settings/League, a message
-  box that says to press the overlay key; Open in Browser, which opens `pageUrl` once `main.ts` sets it after the server
-  listens; Open config folder (`apt-data`); and Quit. A message box, page or folder that fails to open logs
+- `AppTray.ts`: `AppTray` shows the tray icon (tooltip `Kalandra v<version>`) and its menu: Settings, which opens the
+  [settings window](settings-window.md); Open in Browser, which opens `pageUrl` once `main.ts` sets it after the server
+  listens; Open config folder (`apt-data`); and Quit. A page or folder that fails to open logs
   `error [AppTray] Cannot ...`.
 
 `shortcuts/`:
@@ -157,7 +157,7 @@ The entry, the server and the app services, in `main/src/`:
   `page-watch.ts` logs a failed page load, except `ERR_ABORTED`, which a reload causes, and an exit of its renderer
   process. After an exit other than `clean-exit` it reloads the page, at most `MAX_RELOADS` (3) times in a run.
 - `overlay-keys.ts`: `pressedHotkey(input)` names a key press in the overlay window with `hotkeyToString()` from
-  `ipc/KeyToCode.ts`, the function the Hotkeys settings use to write a hotkey, so every combination of `Ctrl`,
+  `app/ipc/KeyToCode.ts`, the function the Hotkeys settings use to write a hotkey, so every combination of `Ctrl`,
   `Shift` and `Alt` matches the saved overlay key. `overlayKeyCommand(input, overlayKey)` returns `focus-game`,
   `toggle-overlay` or `undefined` for a key press.
 - `OverlayPlacement.ts`: keeps the overlay over the game window on Windows ([overlay-placement.md](overlay-placement.md)).
@@ -184,14 +184,14 @@ The entry, the server and the app services, in `main/src/`:
 - `GameConfig.ts`: `GameConfig.readConfig(filePath)` reads `show_advanced_item_descriptions` in `[ACTION_KEYS]` of
   `poe2_production_Config.ini`, from the path in settings or the locations `defaultConfigFiles(platform)` returns:
   `My Games/Path of Exile 2/` under Documents on Windows and Linux, the Steam Proton prefix of app 2694490 on
-  Linux, and none on macOS, where no source gives the folder of Path of Exile 2. When the file exists in more
-  than one default location, it reads neither and logs an error that names them and asks for a path.
+  Linux, and `Path of Exile 2/Preferences/` under the application data folder on macOS. It reads the
+  newest one when the file exists in more than one of them.
   `showModsKey` is that key, or `Alt` when none was read. Each `CLIENT->MAIN::update-host-config` reads the file
   again until a read succeeds; after that, only a new path reads it again.
 - `GameLogWatcher.ts`: `GameLogWatcher.restart(logFile, readLog)` follows `Client.txt` only when `readLog` is true.
-  With no path it tries `defaultLogFiles(platform)`, then Steam's other libraries (`steam-logs.ts`), none on macOS;
-  when two exist it logs an error that asks for a path. When it opens the file, it sends the line of the player's area
-  as `MAIN->CLIENT::last-area`, from `lastAreaLine()` in `last-area.ts`. It polls the file every 100 ms (`fs.watchFile`), starts at the end
+  With no path it takes the newest log of `defaultLogFiles(platform)` and Steam's other libraries (`steam-logs.ts`),
+  and looks again at each restart while that log is outdated. Each restart sends `MAIN->CLIENT::log-problem`: `outdated` for a log an hour old, until the game writes to it. When it opens the file, it sends the line of the player's area
+  as `MAIN->CLIENT::last-area`, from `lastAreaLine()` in `last-area.ts`, unless the log is an hour old (`AREA_MAX_AGE_MS`), as one that another install left. It polls the file every 100 ms (`fs.watchFile`), starts at the end
   of the file, and sends new non-empty lines as `MAIN->CLIENT::game-log`. `LineSplitter.ts` keeps a partial line until
   the game writes the rest, so a line or a character that the end of a 64 KiB read cuts is sent whole, and it skips a
   line longer than 64 KiB with a warning. Each time it reads, it first compares the open file with the path: when the
@@ -200,21 +200,21 @@ The entry, the server and the app services, in `main/src/`:
   the open file. After a restart with `readLog` false, or one that found or opened no file, it opens the file again. A
   restart that closes the file stops a read in progress after its current chunk, and a failed read is logged.
 - `FileWriter.ts`: `FileWriter` handles `CLIENT->MAIN::write-data` only while `restart(enabled, outputPath)` has
-  enabled it. `main.ts` enables it for the library alpha: Enable experimental features with Item Data Collection on,
-  in the General settings page (`libraryAlpha` in `HostConfig`). It writes `log-item` lines to `<name>.csv` between a
+  enabled it. `main.ts` enables it while Enable the Library widget is on,
+  in the General settings page (`logItems` in `HostConfig`). It writes `log-item` lines to `<name>.csv` between a
   `session` start and stop. It answers each start with `MAIN->CLIENT::library-session`: `started` once the file is
   open, `invalid-name` for a name that Windows does not allow as a file name, which includes a path separator, and
   `failed` while it is off or when the folder or file cannot be created, with the reason in the log. A start with a
   valid name closes the file of a session that did not stop, as after a page reload. It writes
   `client-log-event` lines to `client-log.ndjson`, which it overwrites at its first write in a run. The folder is the
-  library output path, or `apt-data/csv-data` by default, and it creates the folder before it opens either file. A
+  library output path, or `defaultCsvFolder()` (`apt-data/csv-data`), and it creates the folder before it opens either file. A
   restart that turns it off closes both files. One that changes the folder closes `client-log.ndjson`, which the next
   entry opens in the new folder, and leaves a session file open in the folder it started in until the session stops.
   Each event and `restart` starts after the one before it ends, so an entry that comes while its file opens is written
   once the file is open, and lines keep the order of their events. A failed open or write is logged, and the next
   event still runs. `idle()` resolves once the events and restarts before it are handled.
-- `utils.ts`: `guessFileLocation(entries, onUnreadable)` returns the one readable path, `null` when more than one is
-  readable, or `undefined` when none is, and passes each error but `ENOENT` to `onUnreadable`, which logs a `warn`.
+- `utils.ts`: `newestFile(entries, onUnreadable)` returns the readable path whose file was written last, or
+  `undefined` when none is readable, and passes each error but `ENOENT` to `onUnreadable`, which logs a `warn`.
 
 ## Invariants
 
@@ -230,7 +230,7 @@ The entry, the server and the app services, in `main/src/`:
 - No file main reads or writes (`apt-data`, `Client.txt`, the game config) is committed to the repo.
 - Code handles errors as rule 7 of [AGENTS.md](../../../AGENTS.md) says. ESLint fails on an empty `catch` or `.catch()`.
 
-**Dependencies.** `ipc/types.ts`, `ipc/KeyToCode.ts` and `renderer/content-security-policy.ts`, by relative path. At run
+**Dependencies.** `app/ipc/types.ts`, `app/ipc/KeyToCode.ts` and `app/renderer/content-security-policy.ts`, by relative path. At run
 time Electron 44, and the native modules `electron-overlay-window` 4.0.2 and `uiohook-napi` 1.5.x, which the bundle
 leaves out with `electron`. Both modules load prebuilt Node-API binaries, which load in a new Electron version without a
 rebuild. The bundle includes `electron-updater`, `ws` and `ini`. `main.ts` imports `electron-devtools-installer`
@@ -241,9 +241,9 @@ it. `build/script.mjs` bundles `dist/main.js` with esbuild; in development it se
 releases. The `electron` package has no install script. `require("electron")` downloads the Electron binary the first
 time it runs, which `npm run dev` does, and electron-builder downloads its own copy to package the app.
 
-**Tests.** `npm test` in `main/` runs Vitest over `main/specs/`, and the Tests job in `test.yml` runs it with
-`--coverage`, which fails below the floor in `main/vitest.config.ts` (93.2% of the lines of `src/` on 28 Oct 2026).
-[main-tests.md](main-tests.md) says what each test file checks. `npm run build` in `main/` runs `tsc --noEmit` and the
+**Tests.** `npm test` in `app/main/` runs Vitest over `app/main/specs/`, and the Tests job in `test.yml` runs it with
+`--coverage`, which fails below the floor in `app/main/vitest.config.ts` (93.2% of the lines of `src/` on 28 Oct 2026).
+[main-tests.md](main-tests.md) says what each test file checks. `npm run build` in `app/main/` runs `tsc --noEmit` and the
 production bundle, and `npm run lint` runs ESLint 9 on `src/`, `specs/` and `build/` with the rules in
 `eslint.config.mjs`; the Build workflow packages main on Windows and Linux, and the macOS workflow on macOS. Hotkeys, overlay focus and clipboard
 capture need the game: [runbooks/in-game-check.md](../runbooks/in-game-check.md) says how to check them,

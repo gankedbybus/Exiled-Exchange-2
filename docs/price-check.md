@@ -232,12 +232,13 @@ Open Settings, **Price check** page, or click the price check title bar. Changes
 | **Show seller** | **No** | Adds a **Seller** column with the **Account name** or the **Last character name**. |
 | **Fill stat values** | 10% | How far from the item's value the minimum (or maximum) starts, from 0 to 50. **Exact value** sets 0. An exact search takes at most 2% ([Filters](#filters)). |
 | **Primary base currency:** | Exalted Orb | Exalted Orb or Chaos Orb, for estimates, the title bar rate and prices in brackets. With Chaos Orb, these show in Exalted Orbs while one Divine Orb costs fewer than 5 Chaos Orbs. |
-| **Remember the Buyout Currency filter** | off | Keeps the currency filter from the previous check. |
-| **Remember listing type** | off | Keeps the listing type from the previous check. A currency exchange starts at **Online**, and an item search after **Online in League** starts at **Instant**. |
+| **Default listing type** | **Instant** | The listing type an item search starts with. A currency exchange starts at **Online**. |
+| **Default buyout currency** | **Any Currency** | The currency filter a search starts with. When you check the same item again, the currency you chose for it stays. |
 | **Always select "Stock" filter** | off | Turns on the **Stock:** filter for a stack of more than one. |
 | **Show Currency Exchange volume per hour:** | **Both** | **None**, **Currency / Hour**, **Items / Hour** or **Both**. |
 | **Show memorized cursor position** | on | Draws a circle where the cursor was when you pressed the hotkey. |
 | **Show item when hovering over price** | **SHIFT + hover** | **off**, **SHIFT + hover** or **hover** to see a listed item. |
+| **Show buttons that open the item on other sites** | off | Adds the **wiki**, **poedb**, **filterblade** and **CoE** buttons of [Item info](/item-info#buttons) at the bottom of the window. |
 | **Default all filters to enabled** | off | Turns on every stat filter at the start. |
 | **Always show tier** | off | Shows the tier of every modifier, not only tiers 1 and 2. |
 | **Enable builtin browser** | off | Opens **Trade** in the [built-in browser](#built-in-browser). |
@@ -246,5 +247,4 @@ Open Settings, **Price check** page, or click the price check title bar. Changes
 | **Extra time to prevent spurious Rate limiting** | 2 seconds | Added to each limit window the trade site reports, from 0.5 to 10. |
 | **Initial clipboard check delay(after copy-item keybind is pressed)** | 48 milliseconds | How long Kalandra waits before it first reads the clipboard, from 5 to 400. |
 
-The trade site Kalandra uses follows the app language. For a language other than English, **Preferred trade site**
-in the General settings switches it to the English site. See [Settings](/settings).
+The trade site follows the app language. **Preferred trade site** in [General](/settings) can switch it to the English site.

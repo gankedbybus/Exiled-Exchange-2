@@ -4,8 +4,12 @@ title: Settings
 
 The settings window holds Kalandra's options. To open it, press the overlay key in Path of Exile 2 (`Shift + Space`
 by default) and click the cog icon in the main button bar, the row of icons that the overlay shows for opening
-its widgets. Click **Save** at the bottom of the window to apply your changes and store them in `config.json`
-([where it is](/download#where-kalandra-keeps-your-settings)), or **Cancel** to close the window without them.
+its widgets.
+
+In a new install, Kalandra applies your changes and stores them in `config.json`
+([where it is](/download#where-kalandra-keeps-your-settings)) half a second after the last one. It saves a text field when you leave it, and
+everything when you close the window. With **Save Kalandra settings automatically** off on the General page, as after an update from
+an older version, click **Save** at the bottom of the window to save them, or **Cancel** to close the window without them.
 
 Drag the title bar to move the window together with the panels under it. It stays there until Kalandra restarts, and comes
 back into view when the size or the scale of the screen changes.
@@ -27,6 +31,7 @@ does not accept a key combination that contains `F12`, which Windows reserves fo
 | --- | --- | --- |
 | **Price check**: **Auto-hide Mode** | `Ctrl + D` | Opens the price check window for the item under the cursor. The window closes when you move the mouse away: [Price check](/price-check#start-a-price-check) explains how to keep it open. The hotkey is `Ctrl` or `Alt` plus one key. |
 | **Price check**: **Open without auto-hide** | `Ctrl + Alt + D` | Opens the price check window and keeps it open until you close it. |
+| **Restore clipboard** | On | When on, Kalandra puts back the text that was on the clipboard before it copied an item. When that text was item text, such as an item you copied yourself, a key that copies an item leaves the clipboard empty instead. After a [chat command](/chat-commands#how-kalandra-types-a-command) or a [stash search](/stash-search#how-a-search-runs), the clipboard keeps the text Kalandra pasted even with this on. Kalandra cannot see when the game pastes, so a game that stalls would paste your previous text in its place, and a chat command that presses Enter would send that text to chat. |
 | **Overlay** | `Shift + Space` | Switches between the game and the overlay with its widgets. `Escape` also returns to the game. |
 | **Map check / Item info** | Not Set | Opens Map check for a Waystone that is not unique and for the other items that [Map check](/map-check) lists, and Item info for any other item. |
 | **Enable binding controller buttons** | Off | Adds a controller field beside each hotkey in the settings, and lets you use the overlay with a controller: see [Controller buttons](#controller-buttons). |
@@ -87,26 +92,26 @@ This page lists the chat commands that Kalandra types into the game chat, each w
 | **Preferred trade site** | The site for the language | Shown when **Language** is not English. Chooses between the trade site for your language, such as `ru.pathofexile.com`, and `www.pathofexile.com`. |
 | **Realm** | International | Shown when **Language** is 正體中文 (Traditional Chinese). The other choice, **Hotcool**, is the Taiwan realm, whose trade site is `pathofexile.tw`. |
 | **Font size** | 16 px | The base text size of the overlay, from 10 to 40 px. A number outside that range is stored as the nearest limit, and text that is not a number leaves the size unchanged. |
-| **Restore clipboard** | Off | When on, Kalandra puts back the text that was on the clipboard before it copied an item. When that text was item text, such as an item you copied yourself, a key that copies an item leaves the clipboard empty instead. After a [chat command](/chat-commands#how-kalandra-types-a-command) or a [stash search](/stash-search#how-a-search-runs), the clipboard keeps the text Kalandra pasted even with this on. Kalandra cannot see when the game pastes, so a game that stalls would paste your previous text in its place, and a chat command that presses Enter would send that text to chat. |
-| **PoE log file** | Empty | The path of the game's log file, `Client.txt`. When empty, Kalandra looks in the default install folders and the Steam library folders on Windows and Linux. On macOS, enter the path. |
-| **PoE config file** | Empty | The path of the game's `poe2_production_Config.ini`, which Kalandra reads to learn the game's advanced item descriptions key. When empty, Kalandra looks in the default folders on Windows and Linux. On macOS, enter the path. |
+| **PoE window title** (Kalandra restart required) | `Path of Exile 2` | The title of the game window that Kalandra attaches the overlay to. A change takes effect after Kalandra restarts. |
+| **PoE log file** | Empty | The path of the game's log file, `Client.txt`. When empty, Kalandra looks in the default install folders, and on Windows and Linux in the Steam library folders. |
+| **PoE config file** | Empty | The path of the game's `poe2_production_Config.ini`, which Kalandra reads to learn the game's advanced item descriptions key. When empty, Kalandra looks in the default folders. |
+| **Allow reading of Client.txt file** | Off | Lets Kalandra read the game's log file to detect area changes and level ups. The [price overlay](#price-overlay), the [XP tracker](/xp-tracker) and the [Client log file](/client-log-parser) need it. Turning it on adds the XP tracker to the main button bar. Turning it off hides the XP tracker, removes it from the menu and turns the price overlay off. |
 | **Background when the Overlay is clickable** | `rgba(129, 139, 149, 0.15)` | The color behind the widgets while the overlay is active, as a CSS color. **Transparent** removes it. |
 | **Clicking on the background focuses the game** | On | Shown when the background is not transparent. A click on the background returns to the game. |
 | **Show a notification when the Overlay detects a PoE window** | On | Shows "Is ready and running in background" for a few seconds when Kalandra finds the game window. When Kalandra started without your saved settings, the notification also says why and shows for 20 seconds, even with this setting off. |
+| **Save Kalandra settings automatically** | On | Saves your changes by itself, and hides the **Save** and **Cancel** buttons. It is off after an update from a version without it. Settings that you import still wait for **Save**. |
 | **Disable the settings window sliding animation** | Off | When on, the Settings window shows at once instead of sliding in from the top for a second. |
 | **Keep active widget buttons visible** | Off | When on, the main button bar also has a button for each open widget, which hides it. |
 | **Always fully close the overlay instead of hiding it** | Off | When on, closing the price check window or clicking the background always returns to the game. When off, closing the price check window while it shows the [built-in browser](/quick-start#terms) closes only that window. |
 | **Always show the overlay, even when the game is not active** | Off | When on, the overlay stays in view over the other programs while you use them, and your clicks go through it to them. It takes clicks again when you return to the game. The hotkeys still work only while the game is active. A price check that you did not click into closes when the cursor moves away from it, as in the game. |
 | **Fully hide overlay when it loses focus instead of making it transparent.** | Off | When on, Kalandra hides the overlay window while the game is active and no widget is shown. When off, the window stays over the game and draws nothing. On or off, the overlay window hides while another program is active, unless **Always show the overlay, even when the game is not active** is on. The hint under it says this can improve performance on some systems and can cause flickering. |
-| **PoE window title** (Restart required) | `Path of Exile 2` | The title of the game window that Kalandra attaches the overlay to. A change takes effect after Kalandra restarts. |
-| **Allow reading of Client.txt file** | Off | Lets Kalandra read the game's log file to detect area changes and level ups. The [XP tracker](/xp-tracker) and the [Client log file](/client-log-parser) need it. Turning it on adds the XP tracker to the main button bar. Turning it off hides the XP tracker and removes it from the menu. |
-| **Enable experimental features** | Off | Shows the **Item Data Collection** checkbox. Checking it adds the Library widget, which writes items to a CSV file, to the main button bar. [Item data](/item-data) documents it. |
-| **Import settings from Exiled Exchange 2** | | Loads the settings of Exiled Exchange 2 into this window, when it has some on this computer. **Save** uses them. See [Moving from Exiled Exchange 2](/download#moving-from-exiled-exchange-2). |
+| **Enable the Library widget (logs items to a CSV file)** | Off | Adds the Library widget, which writes items to a CSV file while a session runs in it, to the main button bar. The line under it names the folder. [Item data](/item-data) documents it. |
+| **Import settings from Exiled Exchange 2** | | Loads the settings of Exiled Exchange 2 into this window, when it has some on this computer. **Save** uses them, also with the automatic saving on. See [Moving from Exiled Exchange 2](/download#moving-from-exiled-exchange-2). |
 
 When **PoE log file** or **PoE config file** is empty, Kalandra looks for the file in these folders:
 
-- **A Steam library on another drive.** On Windows and Linux, when `Client.txt` is in none of the folders below,
-  Kalandra looks in the library folders that Steam lists, such as `D:/SteamLibrary`.
+- **A Steam library on another drive.** On Windows and Linux, Kalandra also looks for `Client.txt` in the library
+  folders that Steam lists, such as `D:/SteamLibrary`.
 - **Windows.** `Client.txt` in `C:\Program Files (x86)\Grinding Gear Games\Path of Exile 2\logs\` or
   `C:\Program Files (x86)\Steam\steamapps\common\Path of Exile 2\logs\`. The config file in
   `Documents\My Games\Path of Exile 2\`.
@@ -115,36 +120,39 @@ When **PoE log file** or **PoE config file** is empty, Kalandra looks for the fi
   `~/Documents/My Games/Path of Exile 2/` or in the same folder inside the game's Proton prefix,
   `~/.local/share/Steam/steamapps/compatdata/2694490/pfx/drive_c/users/steamuser/Documents/My Games/Path of Exile 2/`.
   Proton is the Steam tool that runs Windows games on Linux.
-- **macOS.** No folder, because no source gives the folders where Path of Exile 2 writes these files on a Mac.
-  Enter the full path of `Client.txt` in **PoE log file** and of `poe2_production_Config.ini` in **PoE config
-  file**. Without the config file, Kalandra uses `Alt` as the advanced item descriptions key.
+- **macOS.** `~/Library/Application Support/Path of Exile 2/`, the folder of the Mac version of the game: `Client.txt` in
+  `Cache/Logs/` and the config file in `Preferences/`. When you run the Windows version on a Mac, enter the paths of both
+  files yourself. Without the config file, Kalandra uses `Alt` as the advanced item descriptions key.
 
-When a file exists in two of these folders, Kalandra uses neither and writes an error to the Debug log. Enter the
-path of the one you play.
+When a file exists in more than one of these folders, as with a second install of the game, Kalandra uses the one that the
+game wrote last. To use another one, enter its path.
 
 ## Price check
 
 This page sets the league, your account name, how stat filters are filled, how prices are shown, the built-in
 browser and the timing of price checks. [Price check](/price-check#settings) documents this page.
 
-- **Estimated value** turns the [estimated value](/suggested-price) on or off.
+- **Estimated value** turns the [estimated value](/suggested-price) on or off. Turning it off turns the price overlay off too.
 
 ## Price overlay
 
 The settings that the stash, Expedition and Ritual prices share. **Open Price check** opens the page where you select your
-league and enter your account name.
+league and enter your account name. Under it, **Allow** turns on **Allow reading of Client.txt file**, which the price overlay
+needs to know your area. When Kalandra finds no `Client.txt`, or the game wrote nothing to it for an hour before Kalandra read it,
+as with one that an old install left, the box says so. When the [estimated value](/suggested-price) is off, another box has **Turn on**,
+since the price overlay needs it too.
 
 | Label | Default | What it changes |
 | --- | --- | --- |
 | **Show / hide prices** | `F6` | Shows and hides the [stash prices](/stash-prices#show-the-prices) the [Expedition prices](/expedition-prices) and the [Ritual prices](/ritual-prices). |
 | **Check a currency flip** | `F7` | Reads the pair on the Currency Exchange. See [Currency flip](/currency-flip). It works with the price overlay off too. |
-| **Enable price overlay** | Off | Turns on the prices over the game. The first time, it turns on the stash, Expedition and Ritual prices, and you can turn off each of them on its own page. While it is off, their switches do nothing. |
+| **Enable price overlay** | Off | Turns on the prices over the game. The first time, it turns on the stash, Expedition and Ritual prices, and you can turn off each of them on its own page. It needs **Allow reading of Client.txt file** and the estimated value. While it is off, their switches do nothing. |
 | **Show button above the XP bar** | On, **Left** | Does the same as the hotkey with a click. **Left** and **Right** choose the side of the Ritual tribute it is on. |
 | **Use alternative Stash / Expedition price checking** | Off | Prices only the items and gems you click. See [Stash prices](/stash-prices#price-items-one-by-one) and [Expedition prices](/expedition-prices#search-the-gems-one-by-one). |
-| **Max trade searches per 6 hours** | 400 | Kalandra stops its automatic searches at this number, which includes your own price checks. The trade site allows 600. 0 turns the automatic searches off. |
 
 - **Stash prices** has the settings of the [stash prices](/stash-prices#settings).
-- **Expedition prices** turns the [Expedition prices](/expedition-prices) on or off.
+- **Expedition prices** turns the [Expedition prices](/expedition-prices) on or off, and sets whether
+  [gems](/expedition-prices#skill-and-support-gems) are compared by their exact level.
 - **Ritual prices** turns the [Ritual prices](/ritual-prices) on or off.
 
 ## Map check
@@ -154,13 +162,13 @@ This page sets which map mods Map check marks with a warning, danger or good ico
 
 ## Item info
 
-This page sets the hotkeys that open the item on the wiki, PoEDB or Craft of Exile, find it in the stash, and search
+This page sets the hotkeys that open the item on the wiki, PoEDB, Craft of Exile or FilterBlade, find it in the stash, and search
 for items with the same price. [Item info](/item-info#settings) documents this page.
 
 ## Leveling
 
-This page repeats the two Client.txt options from General and adds **Show experience gain percentage** for the XP
-tracker widget. [XP tracker](/xp-tracker) documents this page.
+This page has **Show experience gain percentage** for the XP tracker widget. A box says when the widget cannot read `Client.txt`:
+**Allow** turns the reading on, and **Open General** opens the page with the path of the file. [XP tracker](/xp-tracker) documents this page.
 
 ## Help
 
@@ -185,7 +193,8 @@ not load from the trade site. Add the log when you
 
 The page shows the version of Kalandra and two links: **Release notes** opens the
 [releases page](https://github.com/davidcristian/Kalandra/releases), and **Report a bug on GitHub** opens the
-[issues page](https://github.com/davidcristian/Kalandra/issues). Below them is the update status:
+[issues page](https://github.com/davidcristian/Kalandra/issues). Below them are the notice that Grinding Gear Games
+asks each app to show, and the update status:
 
 - "Last checked: never" before the first check, or "You have the latest version" and the time of the last check,
   with **Check now**.
@@ -210,8 +219,7 @@ The **edit** button of these widgets opens the settings window with only the pag
 - **Library**: the hotkey that logs an item, the output folder and which mods a recording keeps.
   [Item data](/item-data) documents it.
 - **Stash prices**: the **Stash prices** and **Price overlay** pages. [Stash prices](/stash-prices) documents it.
-- **XP tracker**: the **Leveling** page, with **PoE log file**, **Allow reading of Client.txt file** and
-  **Show experience gain percentage**. [XP tracker](/xp-tracker) documents it.
+- **XP tracker**: the **Leveling** page, with **Show experience gain percentage**. [XP tracker](/xp-tracker) documents it.
 
 The **edit** button of the Map check and Item info window opens the **Item info** and **Map check** pages. A click on
 the title of the price check window opens the **Price check** and **Estimated value** pages.
@@ -222,10 +230,7 @@ Right-click the Kalandra icon in the system tray (the menu bar on macOS) for the
 
 | Item | What it does |
 | --- | --- |
-| **Settings/League** | Shows a message that tells you to open Path of Exile 2, press the overlay key and click the button with the cog icon. |
+| **Settings** | Opens the settings in a window of their own, also while Path of Exile 2 is not running. |
 | **Open in Browser** | Opens Kalandra's page in your default web browser, at `http://localhost` and the port of Kalandra's local server, or at the single network address that `--listen` sets as its host. See [Command-line options](/cmd-flags). The price check then opens in that page until the overlay has the focus again, as [The price check opens in a browser page](/nothing-happens#the-price-check-opens-in-a-browser-page) explains. |
 | **Open config folder** | Opens the `apt-data` folder that holds `config.json`. |
 | **Quit** | Closes Kalandra. |
-
-**Show the author's referral code under the Settings window** is on by default. It shows a box with the Path of Exile 2
-referral code of Kalandra's author. **Hide** in the box unchecks it, and it stays hidden after updates.

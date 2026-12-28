@@ -1,13 +1,13 @@
-# ipc/: the types both processes share
+# app/ipc/: the types both processes share
 
-**Purpose.** `ipc/` holds the TypeScript types and key tables that main and the renderer both import, so both
+**Purpose.** `app/ipc/` holds the TypeScript types and key tables that main and the renderer both import, so both
 ends of every message are checked against one definition ([ADR-0004](../adr/ADR-0004-process-boundary.md)). It
 has no `package.json`. main imports it by relative path (`../../ipc/types`), the renderer through the `@ipc/*`
-alias in `renderer/tsconfig.json` and `renderer/vite.config.mts`, and each process's type check covers the files it
-imports. `ipc/tsconfig.json` extends `main/tsconfig.json` and gives ESLint's typed rules a project for `ipc/`;
+alias in `app/renderer/tsconfig.json` and `app/renderer/vite.config.mts`, and each process's type check covers the files it
+imports. `uploads.ts` has the largest image for the image strip. `app/ipc/tsconfig.json` extends `app/main/tsconfig.json` and gives ESLint's typed rules a project for `app/ipc/`;
 neither process's type check reads it. The routes that move the messages are in
 [architecture.md](../architecture.md#the-boundary-between-the-processes), and the code on each end is in
-[main.md](main.md) and `renderer/src/web/background/IPC.ts`.
+[main.md](main.md) and `app/renderer/src/web/background/IPC.ts`.
 
 ## Public contract
 
@@ -33,10 +33,11 @@ neither process's type check reads it. The routes that move the messages are in
 | `CLIENT->MAIN::write-data` | `action`: `log-item` with `text`; `session` with `start: true`, `name` and `header`, or `start: false`; `client-log-event` with `data` | `WidgetLibrary.vue` (through `library/session.ts`), `SingleItemSession.vue`, `client-log.ts` | `FileWriter` |
 | `MAIN->CLIENT::item-text` | `target`, `clipboard`, `item?`, `position`, `focusOverlay` | `Shortcuts` (`copy-item`), to the last active client | `PriceCheckWindow.vue`, `WidgetItemCheck.vue`, `hotkeyable-actions.ts`, `SingleItemSession.vue` |
 | `MAIN->CLIENT::widget-action` | `target` | `Shortcuts` (`trigger-event`) | `WidgetTimer.vue`, `useScreenReader()` |
-| `MAIN->CLIENT::config-changed` | `contents` | `ConfigStore` | `initConfig()` in `Config.ts`, `OverlayWindow.vue` |
+| `MAIN->CLIENT::config-changed` | `contents` | `ConfigStore` | `initConfig()` in `Config.ts` |
 | `MAIN->CLIENT::log-entry` | `message` | `Logger.write()`; `server.ts` sends the history, the last 1000 entries, to a new client | `Host` (`Host.logs`, the last 1000 lines, cleared when the socket opens) |
 | `MAIN->CLIENT::updater-state` | `UpdateInfo` | `AppUpdater`; `server.ts` sends the current state to a new client | `Host` (`Host.updateInfo`) |
 | `MAIN->CLIENT::last-area` | `line`, from before main followed the log | `GameLogWatcher` | `useScreenReader()`, `handleLastArea()` of the client log |
+| `MAIN->CLIENT::log-problem` | `problem`: `not-found`, `outdated`, or null, also while the user does not let main read the log | `GameLogWatcher`, after each `update-host-config`, which every page sends when it loads, and when the game writes to an outdated log | `Host` (`Host.logProblem`) |
 | `MAIN->CLIENT::game-log` | `lines` | `GameLogWatcher` | `OverlayWindow.vue` |
 | `MAIN->CLIENT::library-session` | `sessionName`, `result`: `started`, `invalid-name` or `failed` | `FileWriter`, after each `session` start | `library/session.ts` |
 | `MAIN->CLIENT::unregistered-hotkeys` | `hotkeys`, each a `shortcut` and a `reason`: `unknown-key`, `game-key` or `taken` | `Shortcuts`, after each `update-host-config`, which every page sends when it loads, and when the keys another program holds change | `Host` (`Host.unregisteredHotkeys`) |
@@ -59,19 +60,19 @@ neither process's type check reads it. The routes that move the messages are in
 
 Every `MAIN->CLIENT::` and `MAIN->OVERLAY::` message not marked otherwise is sent to every client.
 
-- `HostConfig` holds the settings main reads. `getConfigForHost()` in `renderer/src/web/Config.ts` builds it, and
-  `passHostConfig()` in `main/src/host-config.ts` passes each field of `CLIENT->MAIN::update-host-config` on:
+- `HostConfig` holds the settings main reads. `getConfigForHost()` in `app/renderer/src/web/Config.ts` builds it, and
+  `passHostConfig()` in `app/main/src/host-config.ts` passes each field of `CLIENT->MAIN::update-host-config` on:
 
 | Field | Built from | Used by |
 | --- | --- | --- |
 | `shortcuts` | every hotkey in the config, as the `ShortcutAction`s of `shortcutActions()` in `shortcut-actions.ts` | `Shortcuts.updateActions()` |
 | `restoreClipboard`, `stashScroll`, `logKeys` | the setting of the same name | `Shortcuts.updateActions()` |
 | `initialDelay` | the price check widget's `initialDelay` | `Shortcuts.updateDelay()`, the first clipboard poll |
-| `overlayKey`, `windowTitle`, `alwaysShowOverlay`, `hideOverlayOnBlur` | the setting of the same name | `OverlayWindow.updateOpts()`; `overlayKey` also `AppTray` |
+| `overlayKey`, `windowTitle`, `alwaysShowOverlay`, `hideOverlayOnBlur` | the setting of the same name | `OverlayWindow.updateOpts()` |
 | `controllerActions` | `ControllerAction[]`: the `buttons` and the `action` of each binding | `Shortcuts.updateActions()` |
 | `clientLog`, `readClientLog` | `clientLog` (`null` for the default path), `readClientLog` | `GameLogWatcher.restart()` |
 | `gameConfig` | `gameConfig` (`null` for the default path) | `GameConfig.readConfig()` |
-| `libraryAlpha` | `enableAlphas` with `library` in `alphas` | `FileWriter.restart()` |
+| `logItems` | the setting of the same name | `FileWriter.restart()` |
 | `libraryOutputPath` | the library widget's `libraryOutputPath` | `FileWriter.restart()` |
 | `stashCapture` | `overlayPrices()`: the stash prices with `captureEnabled`, or the Ritual prices | `GameCapture.update()`, with `windowTitle` ([stash-detection.md](stash-detection.md)) |
 | `expeditionPrices` | `overlayPrices()`: the Expedition prices, or `screenReading.flipKey` ([currency-flip.md](currency-flip.md)) | `GameCapture.update()` and `TextReader.update()` ([expedition-prices.md](expedition-prices.md)) |
@@ -82,7 +83,7 @@ Every `MAIN->CLIENT::` and `MAIN->OVERLAY::` message not marked otherwise is sen
 
 | `type` | Fields | What main does | Built from |
 | --- | --- | --- | --- |
-| `copy-item` | `target`, `focusOverlay?` | presses the copy keys and sends `item-text` with `target` | the price check (`price-check`), the item check widget (`item-check`, `open-wiki`, `open-craft-of-exile`, `open-poedb`, `search-similar`, `search-same-priced`), the library (`log-item`) |
+| `copy-item` | `target`, `focusOverlay?` | presses the copy keys and sends `item-text` with `target` | the price check (`price-check`), the item check widget (`item-check`, `open-wiki`, `open-craft-of-exile`, `open-filterblade`, `open-poedb`, `search-similar`, `search-same-priced`), the library (`log-item`) |
 | `trigger-event` | `target` | broadcasts `widget-action` with `target` | `stopwatch-start-stop:<wmId>` and `stopwatch-reset:<wmId>` per stopwatch, `read-screen` for `screenReading.key` while the stash, Ritual or Expedition prices are on |
 | `stash-search` | `text` | types `text` into the stash search | the stash search widget's entries, when its hotkeys are on |
 | `toggle-overlay` | none | moves the focus between the overlay and the game | `overlayKey` |
@@ -92,12 +93,12 @@ Every `MAIN->CLIENT::` and `MAIN->OVERLAY::` message not marked otherwise is sen
   `version` and `noDownloadReason`: `not-supported`, `disabled-by-flag` or `null`), `update-downloaded` (with
   `version`), and `update-not-available` or `error` (with `checkedAt`).
 - `HostState` is the body of `GET /config`: `contents` (the text of `config.json`, or `null`), `configProblem`,
-  `version` and `updater`.
-- `ClientLogEvent` is the union of the entries the renderer's client log parser (`renderer/src/web/client-log/`)
+  `version`, `csvFolder` (the folder of the Library widget's files when it sets none) and `updater`.
+- `ClientLogEvent` is the union of the entries the renderer's client log parser (`app/renderer/src/web/client-log/`)
   makes from `Client.txt` lines. Each has `ts`, `ms` and `type`: `GeneralLogEvent` (`log`, `game-start`),
   `LoadZoneEvent`, `LevelUpEvent`, `GameVersionEvent`, `AltTabEvent`, `NpcEvent`, `PlayerDeathEvent`,
   `PassiveTreeEvent`, `PermanentBonusEvent`, `SkillPointEvent`, `MapNavEvent` and `AfkEvent`. Every entry but
-  `log` goes to main in `write-data`. While `libraryAlpha` is on, `FileWriter` writes each one as a JSON line of
+  `log` goes to main in `write-data`. While `logItems` is on, `FileWriter` writes each one as a JSON line of
   `client-log.ndjson`, whose format the user page [client-log-parser.md](../../client-log-parser.md) documents.
 
 `KeyToCode.ts`:
@@ -143,7 +144,7 @@ Every `MAIN->CLIENT::` and `MAIN->OVERLAY::` message not marked otherwise is sen
 
 - Every message is a member of `IpcEvent`. The send and listen functions on both ends take only its names and
   payloads, so `tsc` fails on an unknown name or a wrong payload. A new message starts as a new union member, then
-  gets its sender and its handler ([AGENTS.md](../../../AGENTS.md#architecture-rules)).
+  gets its sender and its handler ([app/AGENTS.md](../../../app/AGENTS.md#architecture-rules)).
 - The name states the direction. In a page outside Electron, `Host.onEvent()` does not listen for a `MAIN->OVERLAY::`
   message and `Host.sendEvent()` does not send an `OVERLAY->MAIN::` message, so a browser tab never acts on focus,
   visibility or area tracking. `server.ts` also ignores and logs an `OVERLAY->MAIN::` message from a client whose
@@ -151,7 +152,7 @@ Every `MAIN->CLIENT::` and `MAIN->OVERLAY::` message not marked otherwise is sen
   or show the overlay window.
 - Every page handles `MAIN->CLIENT::game-log` and sends the same `client-log-event` entries, so `server.ts` passes
   on those of one client only: the newest overlay window, or the last active client when no overlay window is
-  connected (`clientLogWriter()` in `main/src/client-log-writer.ts`).
+  connected (`clientLogWriter()` in `app/main/src/client-log-writer.ts`).
 - Sockette in `IPC.ts` opens the socket again one second after it closes with a code other than 1000, 1001 or
   1005, and main treats the reopened socket as a new client and the last active one. The page does not send its
   `HostConfig` again: main keeps it for its whole run, and a main that starts again opens a new page, which sends
@@ -169,8 +170,8 @@ Every `MAIN->CLIENT::` and `MAIN->OVERLAY::` message not marked otherwise is sen
   no handler for, and logs a handler that throws; `IPC.ts` passes the untyped result of `JSON.parse()` to
   `selfDispatch()`. main serves the renderer files it was packaged with, so both ends come from one build.
 - A new `HostConfig` field is set in `getConfigForHost()` and in the expected payload of
-  `renderer/specs/web/host-config.test.ts`, whose types make `tsc` fail until it is, and is read in
-  `passHostConfig()`. A new switch also goes into `SWITCHES` in `main/specs/host-config.test.ts`, whose type makes
+  `app/renderer/specs/web/host-config.test.ts`, whose types make `tsc` fail until it is, and is read in
+  `passHostConfig()`. A new switch also goes into `SWITCHES` in `app/main/specs/host-config.test.ts`, whose type makes
   `tsc` fail until it does. A setting main needs follows the hard rule as well ([config.md](config.md)).
 - Saved configs store hotkeys as `hotkeyToString()` writes them, so renaming a key in these tables changes what a
   saved hotkey means.
@@ -183,14 +184,14 @@ import nothing, and `types.ts` imports only those four. main imports them in `se
 the renderer in `IPC.ts`, `Config.ts`, `client-log/`, `LoadingAnimation.vue`, `HotkeyInput.vue`,
 `settings/hotkey-conflicts.ts`, `library/session.ts` and `log-to-main.ts`.
 
-**Tests.** `main/specs/key-names.test.ts` checks the functions of `KeyToCode.ts` and that its tables agree, and
-`renderer/specs/web/client-log.test.ts` checks the `ClientLogEvent` values the parser makes.
-`main/specs/renderer-log.test.ts` sends `log-entry` payloads, valid and not, through a fake server and reads main's
-log. In `renderer/specs/web/`, `prices-selection.test.ts`, `leagues.test.ts`, `trade-data.test.ts`,
+**Tests.** `app/main/specs/key-names.test.ts` checks the functions of `KeyToCode.ts` and that its tables agree, and
+`app/renderer/specs/web/client-log.test.ts` checks the `ClientLogEvent` values the parser makes.
+`app/main/specs/renderer-log.test.ts` sends `log-entry` payloads, valid and not, through a fake server and reads main's
+log. In `app/renderer/specs/web/`, `prices-selection.test.ts`, `leagues.test.ts`, `trade-data.test.ts`,
 `client-log.test.ts`, `config-upgrade.test.ts` and `price-check/trade/rate-limits.test.ts` read the `log-entry` each
 sender sends. The type
-checks are `npm run build` in `main/` and `npm run check-types` in `renderer/`, and a change under `ipc/` runs
+checks are `npm run build` in `app/main/` and `npm run check-types` in `app/renderer/`, and a change under `app/ipc/` runs
 both pre-commit type check hooks. It also runs `lint-fix-ipc`, which runs ESLint with main's config, and
 `format-ipc`, which runs Prettier with the `.prettierrc` that main and the renderer share. Both run from the repo
 root, since ESLint skips a file outside the folder it runs from, and CI runs them over all files. main's config
-applies because `ipc/` holds plain TypeScript and no Vue.
+applies because `app/ipc/` holds plain TypeScript and no Vue.

@@ -11,8 +11,8 @@ player's machine ([its API page](https://poe.ninja/docs/api)).
 
 ## Decision
 
-**1. `priceService/` builds one price file per league each hour.** For each league that poe.ninja's league list
-returns, at most 12 (`MAX_LEAGUES` in `priceService/price_service/ninja.py`), it writes `<league>.json` and an
+**1. `services/prices/` builds one price file per league each hour.** For each league that poe.ninja's league list
+returns, at most 12 (`MAX_LEAGUES` in `services/prices/price_service/ninja.py`), it writes `<league>.json` and an
 `index.json` that says when the cycle ran and which leagues it wrote or skipped. They are served at
 `https://kalandra.ashoal.com/prices/`. The file name comes from the league id, so `Runes of Aldur` is
 `runesofaldur.json` ([the rule](../modules/price-service.md#the-files)). Reason: one service fetches the data for
@@ -29,12 +29,12 @@ divines, and poe.ninja reports some leagues in another currency. On 18 Oct 2026,
 overview was `exalted` for `HC Runes of Aldur` and `chaos` for `Hardcore`; the same field in a fresh Currency
 overview shows it again.
 
-**4. Both sides read the categories from `renderer/public/data/namespaceMap.json`.** The service reads it from
-`PRICE_NAMESPACE_MAP`, and `priceService/Dockerfile` copies it into the image. The app fetches it in `Prices.ts`.
+**4. Both sides read the categories from `app/renderer/public/data/namespaceMap.json`.** The service reads it from
+`PRICE_NAMESPACE_MAP`, and `services/prices/Dockerfile` copies it into the image. The app fetches it in `Prices.ts`.
 Reason: the service then fetches exactly the categories the app looks up.
 
 **5. The key order of the file is part of its format.** The app searches the raw text of the file instead of
-parsing it, so `priceService/price_service/transform.py` writes the keys in a fixed order and both test suites
+parsing it, so `services/prices/price_service/transform.py` writes the keys in a fixed order and both test suites
 read one shared fixture ([price-service.md](../modules/price-service.md#why-the-key-order-is-a-format)). Reason: a
 reordered key makes the app find no item, and only a test over one shared file shows that on both sides.
 
@@ -50,7 +50,7 @@ package and `namespaceMap.json`, and the CI job runs the tests with no install s
 ## Consequences
 
 - A change to the file format updates the service, the app and the shared fixture in one commit, and runs both test
-  suites ([AGENTS.md](../../../AGENTS.md), What every change must pass).
+  suites ([services/AGENTS.md](../../../services/AGENTS.md), Prices).
 - When the price file is missing or the request fails, `Prices.ts` writes a warning to the console and keeps the
   prices it had. After a change of league or core currency it has none, so the price check has no estimate to show.
 - `kalandra.ashoal.com` is a service the maintainer runs. Deploying and checking it is in
@@ -58,7 +58,7 @@ package and `namespaceMap.json`, and the CI job runs the tests with no install s
 - The price service is under the AGPL v3 like the rest of the repo ([ADR-0002](ADR-0002-agpl-with-mit-notice.md)).
 - A cycle sends up to 277 requests to poe.ninja
   ([price-service.md](../modules/price-service.md#how-it-treats-poeninja)). So the service never runs in a test or a
-  loop, and a live run needs the maintainer's go-ahead ([AGENTS.md](../../../AGENTS.md), Safety).
+  loop, and a live run needs the maintainer's go-ahead ([services/AGENTS.md](../../../services/AGENTS.md), Prices).
 
 ## Alternatives rejected
 

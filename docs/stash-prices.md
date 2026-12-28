@@ -8,14 +8,13 @@ prices show over the items. It is off by default.
 ## Set it up
 
 1. In the game, make a premium stash tab public and name it `kalandra`. A normal or a quad tab works. Set no price on
-   the tab or its items: Kalandra skips items that have one.
+   the tab or its items, not even a very high one: Kalandra skips items that have one.
 2. Press the overlay key (`Shift + Space` by default) and click the cog icon. On the **Price check** page, select your
    league and enter your **Account name** with its number, such as `Name#1234`. This is not your character name.
-3. On the **Price overlay** page, check **Enable price overlay**, see that **Enable stash prices** is checked on the
-   **Stash prices** page, and click **Save**. Stash prices need the
+3. On the **Price overlay** page, click **Allow**, so Kalandra can read the game's log file (`Client.txt`) and refresh the
+   tab when you enter your hideout. Then check **Enable price overlay**, see that **Enable stash prices** is checked on the
+   **Stash prices** page, and click **Save** if it shows. The price overlay needs the
    [estimated value](/suggested-price), which is on by default.
-4. On the **General** page, check **Allow reading of Client.txt file**, so Kalandra can refresh the tab when you enter
-   your hideout.
 
 New items take a few minutes to appear on the trade site, so Kalandra cannot price them before that.
 
@@ -70,12 +69,14 @@ These searches do not count toward **Max trade searches per 6 hours**.
 ## The widget
 
 Click the tags icon in the main button bar to see the status, the last and next refresh, the searches used, and the 8
-most valuable items. **Refresh** reads the tab at once.
+most valuable items. **Refresh** reads the tab at once. **Load all** reads all your unpriced items, when you have more than
+one refresh reads.
 
 | Status | What it means |
 | --- | --- |
 | Set your account name on the Price check page. | The **Account name** is empty. |
 | No unpriced items found for Name#1234 in Standard. | Check the account name and the league, and that the tab is public. |
+| Your items in "kalandra" have a price. | Remove the price of the tab and of its items, also a very high one that nobody pays. |
 | No unpriced items in "kalandra". Yours are in: | Rename your tab, or enter its name as **Stash tab name**. |
 | Your account name needs its number. | Enter it with the number, such as `Name#1234`. |
 | Paused during price check | It continues when you close the price check. |
@@ -87,33 +88,37 @@ most valuable items. **Refresh** reads the tab at once.
 
 ## Settings
 
-These are on the **Stash prices** page. The hotkey and the search limit are on the
-[Price overlay](/settings#price-overlay) page. With the alternative price checking on, the tab name and the refresh time are
-hidden, since it does not use them.
+These are on the **Stash prices** page. The hotkey is on the [Price overlay](/settings#price-overlay) page. With the
+alternative price checking on, the first four are hidden, since it does not use them.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
 | **Stash tab name** | `kalandra` | The tab to price. |
 | **Refresh at most every** | 10 minutes | The least time between two refreshes when you enter a hideout. The lowest is 5 minutes. |
+| **Max items to price** | 144 | Kalandra reads and prices this many of the newest items in the tab. 100 items take approximately 25 minutes due to trade site rate limits. A regular tab has 144 slots and a quad tab 576. 0 means no limit (not recommended). |
+| **Max trade searches per 6 hours** | 400 | Kalandra stops its automatic searches at this number, which includes your own price checks. The trade site allows 600. The [Expedition prices](/expedition-prices) use it too. 0 turns the automatic searches off. |
 | **Highlight** | Valuable and Trash | Which items to highlight. |
 | **Trash is worth less than** | 1 Chaos Orb | Compared with the whole stack. |
 | **Remind me of the hotkey in my hideout** | Off | Shows the hotkey for 5 seconds when you enter a hideout. |
 | **Detect tab automatically (Windows)** | On | Finds the open tab and its position when you press the hotkey. |
 | **Quad tab** | Off | Set it when the tab is a quad one and is not detected, as on Linux and macOS. |
+| **Tab in a folder** | Off | Set it when the tab is in a folder and is not detected. |
+| **Controller layout** | Off | Set it when the game shows its controller layout and the tab is not detected. |
 | **Adjust position** | 0 | Moves the prices when they are not over the items. |
 | **Show grid** | Off | Draws the grid, to help you adjust the position. |
 
 ### Adjust the position
 
 On Windows, Kalandra finds the position by itself, also when the game shows black bars at the sides. On Linux and macOS
-it uses the size of the game window, for a 16:9 screen and a tab in a folder.
+it uses the size of the game window and the settings above: **Quad tab**, **Tab in a folder** and **Controller layout**. If the prices
+are still not over the items:
 
-1. Check **Show grid** and click **Save**.
+1. Check **Show grid** and click **Save** if it shows.
 2. Open the tab and press the hotkey.
 3. Change **Left**, **Top** and **Cell size** until the lines match the cells, then turn **Show grid** off.
 
-Values in **% of screen height** stay right when you change the resolution. For a tab outside a folder on Linux and macOS, set
-**Top** to -3.26%. For the controller layout there, set **Left** to 20.02%, **Top** to 1% and **Cell size** to 0.14%.
+Values in **% of screen height** stay right when you change the resolution. If you set **Left** to 20.02% before for the controller layout, set the
+three values to 0 and turn **Controller layout** on instead.
 
 ## How the items are priced
 
@@ -137,8 +142,12 @@ sent. With the alternative price checking, each click on an item copies that ite
 
 ## Limits
 
-- Kalandra reads your newest 100 items without a price, in all your public tabs together. If you have more, make your
-  other tabs private.
+- A refresh reads your newest 50 items without a price, in all your public tabs together, and keeps the items of the tab
+  that it read before. With at most 100 such items it usually reads them all.
+- **Load all** reads the rest, once, until the tab has as many items as **Max items to price** in the
+  [settings](#settings): 144 by default, so raise it to 576 for a full quad tab. It takes about 7 minutes and 25 trade searches for 600 items, and waits during your price
+  checks. It can miss some items when more than 100 have the same category and item level.
+- If your other public tabs have many items, make them private, so new items of your tab stay among the newest 50.
 - An Expedition Logbook and an item with mutated modifiers cannot be priced.
 - With an app **Language** other than English, set **Preferred trade site** on the General page to the site for your
   language.

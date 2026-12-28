@@ -1,4 +1,4 @@
-# renderer/src/parser: item text to `ParsedItem`
+# app/renderer/src/parser: item text to `ParsedItem`
 
 **Purpose.** The parser turns the item text that the game puts on the clipboard into a `ParsedItem`, the typed
 record that the price check, item check and library widgets read and that the item search widget builds. Item text
@@ -6,12 +6,12 @@ is the block of lines the game copies for an item, split into sections by lines 
 makes the game copy it by pressing Ctrl + C together with the game's key for advanced item descriptions
 (`show_advanced_item_descriptions` in the game config, `Alt` when unset), so each modifier comes with a `{ ... }`
 line that names its type, tier and tags ([main.md](main.md)). The parser sends no request. It reads the game
-data that [renderer/src/assets/data/](../../../renderer/src/assets/data/index.ts) loads, which the second half of
+data that [app/renderer/src/assets/data/](../../../app/renderer/src/assets/data/index.ts) loads, which the second half of
 this doc describes.
 
 ## Public contract
 
-[renderer/src/parser/index.ts](../../../renderer/src/parser/index.ts) exports `parseClipboard`, the `ParsedItem`
+[app/renderer/src/parser/index.ts](../../../app/renderer/src/parser/index.ts) exports `parseClipboard`, the `ParsedItem`
 type, `ItemRarity`, `ItemInfluence`, `itemIsModifiable` and `ItemCategory`. Code outside the parser, mostly the
 price check, also imports `@/parser/<file>` directly for `ParsedItem`, `Parser`, `meta`, `modifiers`,
 `advanced-mod-desc`, `stat-translations`, `calc-base`, `calc-q20` and `augment-builder`. `Parser.ts` exports
@@ -20,7 +20,7 @@ price check, also imports `@/parser/<file>` directly for `ParsedItem`, `Parser`,
 - `parseClipboard(clipboard)` returns a neverthrow `Result<ParsedItem, string>`. It splits the text into sections,
   checks that the first one starts with the item class line, reads rarity, name and base type from it
   (`parseNamePlate`), then runs the `namePlateParsers` list in
-  [Parser.ts](../../../renderer/src/parser/Parser.ts), finds the item's records (`findInDatabase`) and runs the
+  [Parser.ts](../../../app/renderer/src/parser/Parser.ts), finds the item's records (`findInDatabase`) and runs the
   `parsers` list, both in order through `runParsers` in `run-parsers.ts`. The parsers before the lookup take a
   state without `info`, so they cannot read the records. A section parser returns `SECTION_PARSED` (the section is removed from the list), `SECTION_SKIPPED` (try
   the next section) or `PARSER_SKIPPED` (stop this parser). Each section is parsed by at most one parser and each
@@ -32,7 +32,7 @@ price check, also imports `@/parser/<file>` directly for `ParsedItem`, `Parser`,
   `app_i18n.json` ("An error occurred while parsing the item", "Unknown Item", "POE2 language doesn't match
   Kalandra"). The callers are `PriceCheckWindow.vue`, `item-check/WidgetItemCheck.vue`,
   `item-check/hotkeyable-actions.ts` and `library/SingleItemSession.vue`.
-- `ParsedItem` ([ParsedItem.ts](../../../renderer/src/parser/ParsedItem.ts)) holds the item's properties
+- `ParsedItem` ([ParsedItem.ts](../../../app/renderer/src/parser/ParsedItem.ts)) holds the item's properties
   (`rarity`, `category`, `itemLevel`, armour and weapon values, `quality`, `augmentSockets`, `requires` and
   others), `info`, the matched `BaseType` record from `items.ndjson` (or one built from the trade site's item list
   when `items.ndjson` has none), and `rawText`, the copied text. A unique whose base type `items.ndjson` does not
@@ -66,8 +66,8 @@ A module exports the internal functions its tests call as `__testExports` (`Pars
 
 ## The game data
 
-[renderer/src/assets/data/index.ts](../../../renderer/src/assets/data/index.ts) loads the files under
-`renderer/public/data/` over HTTP from the page's own server and exposes them as module variables. It and
+[app/renderer/src/assets/data/index.ts](../../../app/renderer/src/assets/data/index.ts) loads the files under
+`app/renderer/public/data/` over HTTP from the page's own server and exposes them as module variables. It and
 `web/i18n.ts` fetch each file with `fetchData(file)` from `fetch-data.ts`, which throws a `DataLoadError` with the
 file and the status when the server does not return it, so a missing index file fails the load.
 `loadLang(lang)` in `web/i18n.ts` also sets luxon's `Settings.defaultLocale` to the BCP 47 tag of the language, so
@@ -75,7 +75,7 @@ relative times such as the listing ages are written in it. It empties the messag
 file that does not load leaves the language as it was. `specs/web/i18n-loader.test.ts` checks this, the English text
 for a key a language lacks, and the `:` keys of `useI18nNs(name)`, which read `name.key`.
 
-- `init(lang)` runs once from `renderer/src/main.ts`. It loads `CLIENT_STRINGS_REF` (the English client strings),
+- `init(lang)` runs once from `app/renderer/src/main.ts`. It loads `CLIENT_STRINGS_REF` (the English client strings),
   `item-drop.json` and `patrons.json`, then calls `loadForLang(lang)`. A change to the language setting calls
   `loadForLang` again. `specs/data/patrons.test.ts` checks that each `patrons.json` row has a name used once, a
   whole number of months and a `style` from 1 to 5, the tiers the Settings window shows.
@@ -98,15 +98,15 @@ for a key a language lacks, and the `:` keys of `useI18nNs(name)`, which read `n
 - `stat(text)` records a stat ref that code depends on. After loading, `init` passes `Cannot find stats: ` and then
   the recorded refs that `stats.ndjson` does not contain, one per line, to `console.warn` (`stat:` for one).
 
-The files, per language under `renderer/public/data/<lang>/`:
+The files, per language under `app/renderer/public/data/<lang>/`:
 
 | File | Content | Written by |
 | --- | --- | --- |
-| `client_strings.js` | the `TranslationDict` (type in `interfaces.ts`): every game string and regular expression the parser matches | `dataParser` |
-| `items.ndjson` | one `BaseType` JSON object per line | `dataParser` |
-| `stats.ndjson` | one `Stat` or `StatGroup` per line. A group is `{"resolve", "stats"}`: stats that share a text, such as the local and global `# to Armour`, and the test that picks one for an item ([Stat groups](#stat-groups)). A `Stat` is its `ref`, its matchers (the stat texts with `#` for each number) and its trade ids by modifier type, or `null` for a stat without any | `dataParser` |
+| `client_strings.js` | the `TranslationDict` (type in `interfaces.ts`): every game string and regular expression the parser matches | `gamedata` |
+| `items.ndjson` | one `BaseType` JSON object per line | `gamedata` |
+| `stats.ndjson` | one `Stat` or `StatGroup` per line. A group is `{"resolve", "stats"}`: stats that share a text, such as the local and global `# to Armour`, and the test that picks one for an item ([Stat groups](#stat-groups)). A `Stat` is its `ref`, its matchers (the stat texts with `#` for each number) and its trade ids by modifier type, or `null` for a stat without any | `gamedata` |
 | `*.index.bin` | sorted pairs of a 32-bit FNV-1a hash and the start of a line in the `.ndjson` file, as a JavaScript string index | `npm run make-index-files` |
-| `app_i18n.json` | the UI text, not game text; `en` is the source and a missing key falls back to English ([AGENTS.md](../../../AGENTS.md)). A translation has the placeholders, such as `{0}`, of the English text, which `specs/web/i18n-placeholders.test.ts` checks, with a test that the languages with a translation are those of the `language` setting other than `en`. `specs/web/i18n-keys.test.ts` checks that the English file defines each literal key that `src/` passes to `t()` and each key of a translation, apart from those [task 019](../refinements/tasks/019-ui-text-not-in-app-i18n.md) lists. It also checks that `src/` names each English key in a quoted string or builds it from a key prefix the test lists, apart from two keys kept for tasks 016 and 019. `specs/web/i18n-syntax.test.ts` checks that each file holds only texts and groups of texts, and that vue-i18n compiles each text, since `t()` throws on a syntax error such as an unclosed `{` | by hand |
+| `app_i18n.json` | the UI text, not game text; `en` is the source and a missing key falls back to English ([app/AGENTS.md](../../../app/AGENTS.md#architecture-rules)). A translation has the placeholders, such as `{0}`, of the English text, which `specs/web/i18n-placeholders.test.ts` checks, with a test that the languages with a translation are those of the `language` setting other than `en`. `specs/web/i18n-keys.test.ts` checks that the English file defines each literal key that `src/` passes to `t()` and each key of a translation, apart from those [task 019](../refinements/tasks/019-ui-text-not-in-app-i18n.md) lists. It also checks that `src/` names each English key in a quoted string or builds it from a key prefix the test lists, apart from two keys kept for tasks 016 and 019. `specs/web/i18n-syntax.test.ts` checks that each file holds only texts and groups of texts, and that vue-i18n compiles each text, since `t()` throws on a syntax error such as an unclosed `{` | by hand |
 
 `stats.ndjson` can contain zero-width spaces, as one Portuguese stat does. `make-index-files.mjs`, `loadStats` and
 `parseClipboard` all remove them, so the index offsets, the stat texts and the copied text agree.
@@ -139,7 +139,7 @@ stat, picks:
 
 A group with no stat for the item gives none, and the line falls back to the trade site's stat text.
 
-[make-index-files.mjs](../../../renderer/src/assets/make-index-files.mjs) writes `stats-ref`,
+[make-index-files.mjs](../../../app/renderer/src/assets/make-index-files.mjs) writes `stats-ref`,
 `stats-matcher`, `items-name` and `items-ref` for each language in its `LANGUAGES` list: `en`, `ru`, `cmn-Hant`,
 `ko`, `ja`, `de`, `es`, `pt` and `fr`, the same nine as the `language` setting in `Config.ts`.
 It exits with code 1 and names the file and line of an `items.ndjson` record without `refName`, which the item
@@ -147,11 +147,11 @@ indexes need; `specs/data/make-index-files.test.ts` runs it on temporary files.
 
 ## Invariants
 
-- **Game text is matched through the game data**, never through an English literal (AGENTS.md, and the reasons
+- **Game text is matched through the game data**, never through an English literal (app/AGENTS.md, and the reasons
   in [ADR-0007](../adr/ADR-0007-game-text-from-game-data.md)). A new stat comes from `stats.ndjson`. Matching a
   new item text line that is not a stat needs a new key in `TranslationDict` in `assets/data/interfaces.ts` and a
-  new entry in `dataParser/src/constants/client_string_data.py`, then a `dataParser` run that writes it into
-  every language's `client_strings.js` ([dataparser.md](dataparser.md),
+  new entry in `tools/gamedata/src/constants/client_string_data.py`, then a `gamedata` run that writes it into
+  every language's `client_strings.js` ([gamedata.md](gamedata.md),
   [runbooks/game-data-update.md](../runbooks/game-data-update.md)). The literals that match item text directly
   include the modifier suffix constants and separators in `advanced-mod-desc.ts`, the damage separator and the
   socket letter in `Parser.ts` ([refinement 074](../refinements/tasks/074-parser-separators-and-suffixes.md)), and
@@ -161,7 +161,7 @@ indexes need; `specs/data/make-index-files.test.ts` runs it on temporary files.
   from the table, the parse returns `item.wrong_language` with the display name of that prefix's language.
   Otherwise it passes the lines to `console.warn` and returns `item.parse_error`.
 - **The generated files are regenerated, never edited**: `client_strings.js`, `items.ndjson` and `stats.ndjson`
-  come from `dataParser`, and the `*.index.bin` files from `npm run make-index-files`. Git ignores `*.bin`, so the
+  come from `gamedata`, and the `*.index.bin` files from `npm run make-index-files`. Git ignores `*.bin`, so the
   index files must be written before the tests, `npm run dev` or a build, and again after any data change.
 - **Item text is untrusted.** `parseClipboard` runs inside a `try`, passes what it caught to `console.error` and
   returns `item.parse_error`, so an error thrown by a parser function never leaves it. A line that matches no stat,
@@ -177,11 +177,11 @@ indexes need; `specs/data/make-index-files.test.ts` runs it on temporary files.
   Logbook: the area name, a faction line that matches a stat, then the area's modifiers, which it takes without
   reading them. Adding or moving an entry changes which parser reads which section, so the change comes with parser
   cases for the item kinds it affects.
-- **`Parser.ts` is 1768 lines** (2026-10-27, `wc -l renderer/src/parser/Parser.ts`). New, separable code goes in
-  a new file under `renderer/src/parser/` and is called from it (AGENTS.md, rule 6).
+- **`Parser.ts` is 1768 lines** (2026-10-27, `wc -l app/renderer/src/parser/Parser.ts`). New, separable code goes in
+  a new file under `app/renderer/src/parser/` and is called from it (AGENTS.md, rule 6).
 
 **Dependencies.** neverthrow for `Result`, `@sindresorhus/fnv1a` for the index hash, and the game data from
-[dataparser.md](dataparser.md). The parser imports no module under `src/web/`. It reads two settings of the config
+[gamedata.md](gamedata.md). The parser imports no module under `src/web/`. It reads two settings of the config
 ([config.md](config.md)) through `parserSettings()` in `settings.ts`: the language in `Parser.ts` and `magic-name.ts`,
 and the price check's `savedAugments` in `augment-builder.ts`. At start, `connectParserSettings()` in
 `web/parser-settings.ts` makes both read the current config at each use, and `parserSettings()` throws before that.
@@ -191,20 +191,20 @@ runtime, and imports no module under `src/web/`. It reads the trade site lists t
 loader the lists that `useTradeData()` downloads through the proxy, which each lookup reads again
 ([renderer-price-check.md](renderer-price-check.md)), and `tradeLists()` throws before that. The lint fails on an
 import into `src/web/` from a file under `src/parser/` or `src/assets/`, a type import included
-(`no-restricted-imports` in `renderer/eslint.config.mjs`).
+(`no-restricted-imports` in `app/renderer/eslint.config.mjs`).
 
-**Tests.** `npx vitest run` in `renderer/`, after `npm run make-index-files`. CI adds `--coverage`, which fails below
-the floor in `renderer/vitest.config.ts` (91.7% of the lines of the `.ts` files in `src/` on 28 Oct 2026). The parser
-suites are `renderer/specs/Parser/*.test.ts`, with real copied item text in `specs/Parser/items.ts` (each `TestItem`
+**Tests.** `npx vitest run` in `app/renderer/`, after `npm run make-index-files`. CI adds `--coverage`, which fails below
+the floor in `app/renderer/vitest.config.ts` (91.7% of the lines of the `.ts` files in `src/` on 28 Oct 2026). The parser
+suites are `app/renderer/specs/Parser/*.test.ts`, with real copied item text in `specs/Parser/items.ts` (each `TestItem`
 has the text and the expected fields) and `specs/Parser/mods.ts`. A case built by hand from other items says so in a
 comment, and [host task 020](../host/tasks/020-copy-items-for-hand-built-parser-cases.md) lists the copies that
 would replace them. `specs/Parser/whole-item.test.ts` parses whole items, such as fractured, unidentified and
 corrupted ones and a waystone, and compares their properties, modifier counts and runes with their `TestItem`. The suites in `specs/data/` cover the loader and its lookups, and
 `specs/data/fetchData.test.ts` a data file that the server does not return.
-[specs/vitest.setup.ts](../../../renderer/specs/vitest.setup.ts) is the Vitest setup file. It replaces `@/web/Config`
+[specs/vitest.setup.ts](../../../app/renderer/specs/vitest.setup.ts) is the Vitest setup file. It replaces `@/web/Config`
 with a mock config, connects the parser settings to it, connects the data loader to the trade lists of
 `useTradeData()`, and replaces `Host` with a mock whose `proxy` returns the trade site's `data/stats` and
 `data/items` responses from `specs/data/stats.json` and `specs/data/items.json`, so no test reaches the trade site. A suite calls its `setupTests()`, which fills the mock config from `defaultConfigMock`
-and makes `fetch` read files from `renderer/public/`. `vitest.config.ts` adds the Vue plugin, so a test can import
+and makes `fetch` read files from `app/renderer/public/`. `vitest.config.ts` adds the Vue plugin, so a test can import
 a `.vue` component, and keeps a template URL such as `/images/divine.png` a string. A parser fix adds the copied
-item text as a case (AGENTS.md, rule 5).
+item text as a case (app/AGENTS.md, Checks).

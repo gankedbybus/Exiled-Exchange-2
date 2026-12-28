@@ -15,7 +15,7 @@ Open the Settings window and go to `Chat`. Each command has these fields:
 - **`Remove`** deletes the command.
 - **The hotkey field** shows `Not Set` until you press a key or key combination in it. `Backspace` clears it.
 
-`Add command` adds an empty command at the end of the list. Click `Save` to apply your changes. Hotkeys work only
+`Add command` adds an empty command at the end of the list. Click `Save` if it shows to apply your changes. Hotkeys work only
 while the game window is active, and they follow the other rules in [Settings](/settings#hotkeys).
 
 ![The Chat page with six commands, each with its press Enter switch, Remove and a hotkey](/reference-images/ChatCommandsList.png)
@@ -49,7 +49,7 @@ its commands.
 Text that starts or ends with `@last` uses other keys, which the next section describes.
 
 On macOS, Kalandra presses `Cmd` in place of `Ctrl`. After a command, the clipboard holds the command text, also with
-`Restore clipboard` on in Settings, `General`. Kalandra cannot see when the game pastes. A game that stalls, for
+`Restore clipboard` on in Settings, `Hotkeys`. Kalandra cannot see when the game pastes. A game that stalls, for
 example while it loads an area, would paste text put back before then in place of the command, and the `Enter` of
 step 4 would send it to chat.
 

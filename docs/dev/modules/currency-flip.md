@@ -2,7 +2,7 @@
 
 **Purpose.** A press of `screenReading.flipKey` reads the pair and the market ratio of the open Currency Exchange, and the
 overlay shows the best flip of the item ([user page](../../currency-flip.md)). Reasons:
-[ADR-0016](../adr/ADR-0016-currency-flip.md).
+[ADR-0017](../adr/ADR-0017-currency-flip.md).
 
 ## Public contract
 

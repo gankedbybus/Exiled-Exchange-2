@@ -11,13 +11,12 @@ versions.
 ## Turn it off
 
 The estimated value is on by default. To turn it off, uncheck **Show estimated value (experimental)** in
-Settings, **Estimated value** page, and click **Save**. While it is on, the price check also searches the trade site at
+Settings, **Estimated value** page, and click **Save** if it shows. While it is on, the price check also searches the trade site at
 once for a normal, magic or rare item, as it does for a unique, so the line has listings to work from. The two toggles
 under **Perform an auto search, when pressing** on the **Price check** page still turn that search off.
 
-**Enable stash prices**, on the **Stash prices** page, turns on, with the [price overlay](/settings#price-overlay) on, [stash prices](/stash-prices), which prices the items of a
-public stash tab of yours with the estimated value. It is off by default, and unchecking the estimated value turns it
-off too.
+The [price overlay](/settings#price-overlay) needs the estimated value to price items in your stash, Expeditions and Rituals.
+Unchecking the estimated value turns the price overlay off too, and it cannot go on again without it.
 
 For a rare item, it also turns on the filters of the stats that set most of an item's price, at any tier: skill
 levels, Critical Hit Chance and Critical Damage Bonus, Spell Damage, elemental and attack damage, damage gained as extra damage, Attack and Cast
@@ -25,20 +24,26 @@ Speed, Spirit, the part of Armour that also applies to Elemental Damage, and Rar
 on you or mana per kill, stay off, so the search finds items that sell for the same reasons as yours.
 If the item has both damage added to attacks and damage that those attacks do not use, such as Chaos Damage beside Physical
 Damage to Attacks, only the one with the better tier turns on: few builds use both, and the few items with both ask far more.
+The same goes for levels of Minion Skills beside stats that only your own hits use, such as Critical Damage Bonus.
+An attack weapon, such as a dagger or a bow, is searched by its DPS too.
+Spirit is searched from the exact roll up, not a little below it, since an item with one Spirit less can sell for much less.
 If the base of the item also has Rarity of Items found, as a Gold Amulet does, that turns on beside the modifier.
 On a ring, Strength, Dexterity or Intelligence turns on when one modifier of tier 1 gives all of it.
+On boots, gloves and body armours with Energy Shield, the total Mana turns on when they have a Mana modifier of tier 1.
 If no filter would be on, it turns on the modifiers of tier 1, so a rare item is not compared with all others of its kind.
 
-A magic item with a high item level sells as a base to craft on. For one you can still modify, at item level 79 or more (78 for
-a wand or a staff), it turns on the same filters. If the item has none of these stats, it turns on the item level
-filter instead, so the search leaves out cheap bases of a lower level.
+A magic item with a high item level or a modifier of tier 1 sells as a base to craft on. For one you can still modify, at item
+level 79 or more (78 for a wand or a staff) or with a tier 1 modifier that it searches for, it turns on the same filters. If an item of a high level has none of these stats, it turns on the item level
+filter instead, so the search leaves out cheap bases of a lower level. A tablet or
+a Waystone does not get the filter, since its item level does not matter.
 
 Every magic item is searched among magic items. Click **Magic** at the top of the filters to search every rarity. A magic
 item with an open prefix or suffix is also compared with items that have the same slot open: turn **Empty Modifier** off
 to leave that out.
 
 A magic jewel is searched among magic jewels with all its modifiers on, since they are all that sets its price.
-For a rare jewel, every damage, speed and critical hit modifier also counts as valuable, such as Damage with Bows.
+For a rare jewel, every damage, speed and critical hit modifier also counts as valuable, such as Damage with Bows, and so do
+Maximum Rage, Rage on Melee Hit, the magnitude of ailments such as Bleeding, and damage that penetrates resistances.
 
 A rare Waystone is searched by its bonuses: pack size, drop chance, monster rarity, monster effectiveness and item rarity.
 Its modifiers stay off. If that finds too few listings, turn off the bonuses you care about least.
@@ -88,6 +93,13 @@ prices are. Turn on more filters to compare with items like yours.
 
 The numbers of sellers and the ranges were chosen with a simulated market, where the real value of an item is known. With 20 listings, the estimated
 value was typically 20 to 35% off, and with fewer than 6 sellers it was mostly too high.
+
+## Report a wrong estimate
+
+The value is experimental and should not be fully trusted. When it looks wrong, or the wrong modifiers are selected, click
+**Open an issue** on the **Estimated value** or the **Price overlay** settings page. It opens a
+[form on GitHub](https://github.com/davidcristian/Kalandra/issues/new?template=wrong-estimate.yml) that asks for the item text, the
+estimate that Kalandra showed and the one you expected.
 
 ## Limits
 

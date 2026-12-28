@@ -32,7 +32,7 @@ layout and its reasons.
 5. **File what the close opened.** A close often leaves narrower work. Give it a new file with the
    next free number, and name it in the History of both tasks.
 6. **Add the new task to this list by hand**, with its number, title and link, in the same commit
-   as its file. `scripts/backlogcheck.py` checks that the list and the task files match: each file
+   as its file. `tools/scripts/backlogcheck.py` checks that the list and the task files match: each file
    listed once, in number order, with its heading as the title and one status from the list below.
    It also checks each file against the template below: one of each `**Name:**` line, an Area from
    its list, a link as the Origin, a date as Verified, and a History of `- <date>: ` lines.
@@ -49,7 +49,7 @@ layout and its reasons.
 # <What is wrong, as a statement>
 
 **Status:** open
-**Area:** <config, main, renderer, parser, trade, docs, data, dataparser, priceservice, ci, release, repo or rules>
+**Area:** <config, main, renderer, parser, trade, docs, data, gamedata, prices, ci, release, repo or rules>
 **Origin:** [<the file or doc it came from>](<relative link>)
 **Verified:** <date the claim was last checked against the code>
 
@@ -90,7 +90,7 @@ layout and its reasons.
 - 026: [The wrong language message can name English for an item in another language](tasks/026-wrong-language-message.md)
 - 027: [Map check and Item info are two hotkey rows for one setting](tasks/027-map-check-item-info-hotkey.md)
 - 028: [A TradeData.ts comment gives the wrong interest window](tasks/028-trade-data-interest-comment.md)
-- 029: [remnants.json and two dataParser output files are unused](tasks/029-unused-data-files.md)
+- 029: [remnants.json and two gamedata output files are unused](tasks/029-unused-data-files.md)
 - 030: [The price prediction code has no tests](tasks/030-rate-limiter-and-league-tests.md)
 - 031: [Decide whether the Path of Exile 1 features stay](tasks/031-path-of-exile-1-features.md)
 - 032: [The README's graph image is on imgur](tasks/032-readme-imgur-graph.md)
@@ -98,7 +98,7 @@ layout and its reasons.
 - 034: [Check the cv-ocr.zip file list and decide where the archive comes from](tasks/034-cv-ocr-archive.md)
 - 035: [crowdin.yml maps translations while AGENTS.md says no service is connected](tasks/035-crowdin-config.md)
 - 036: [Issues and Discussions are off on the GitHub repo that the app and the docs link](tasks/036-discussions-links.md)
-- 037: [The type check hooks do not run for a change only in ipc/](tasks/037-type-check-hooks-skip-ipc.md)
+- 037: [The type check hooks do not run for a change only in app/ipc/](tasks/037-type-check-hooks-skip-ipc.md)
 - 038: [The Build workflow runs for pushes that change no file of the app](tasks/038-build-workflow-paths.md)
 - 039: [The Build workflow does not set the token permissions a release upload needs](tasks/039-build-workflow-permissions.md)
 - 040: [testUpdate.sh runs npm install instead of npm ci](tasks/040-test-update-script-npm-ci.md)
@@ -109,14 +109,14 @@ layout and its reasons.
 - 045: [main recognizes copied item text with string literals](tasks/045-item-text-literals-in-main.md)
 - 046: [Record why Kalandra is under the AGPL v3](tasks/046-agpl-reason.md)
 - 047: [The source and version of the game export command are not recorded](tasks/047-dataparser-export-command.md)
-- 048: [dataParser declares none of its Python dependencies](tasks/048-dataparser-dependencies.md)
-- 049: [dataParser has no data/json/fr folder, so a French pull fails](tasks/049-dataparser-french-folder.md)
-- 050: [dataParser's inputs and image cache are neither committed nor ignored](tasks/050-dataparser-untracked-inputs.md)
-- 051: [dataParser tests need files the repo does not have, and CI does not run them](tasks/051-dataparser-tests-and-ci.md)
-- 052: [This copy of dataParser produces older data than the app ships](tasks/052-dataparser-older-than-committed-data.md)
+- 048: [gamedata declares none of its Python dependencies](tasks/048-dataparser-dependencies.md)
+- 049: [gamedata has no data/json/fr folder, so a French pull fails](tasks/049-dataparser-french-folder.md)
+- 050: [gamedata's inputs and image cache are neither committed nor ignored](tasks/050-dataparser-untracked-inputs.md)
+- 051: [gamedata tests need files the repo does not have, and CI does not run them](tasks/051-dataparser-tests-and-ci.md)
+- 052: [This copy of gamedata produces older data than the app ships](tasks/052-dataparser-older-than-committed-data.md)
 - 053: [The image lookup searches a fixed league](tasks/053-dataparser-image-league.md)
 - 054: [create-styles.py copies to a folder the repo does not have](tasks/054-dataparser-create-styles.md)
-- 055: [dataParser uses a different Korean trade host from the app](tasks/055-dataparser-korean-host.md)
+- 055: [gamedata uses a different Korean trade host from the app](tasks/055-dataparser-korean-host.md)
 - 056: [A null list in a poe.ninja response stops the price service](tasks/056-price-service-null-lists.md)
 - 057: [Check the GitHub, Cloudflare and Docker behaviors the runbooks describe](tasks/057-outside-service-behaviors.md)
 - 058: [A stat without a trade id for its modifier type makes a filter without a trade id](tasks/058-stat-without-trade-id-for-its-type.md)
@@ -166,10 +166,10 @@ layout and its reasons.
 - 102: [Traditional Chinese stat refs and the random keystone stat still differ from English](tasks/102-stat-refs-left-after-english-stat-list.md)
 - 103: [The default Map rolling search "Burning Ground" names no Waystone modifier of the game data](tasks/103-burning-ground-search.md)
 - 104: [The data loader cannot read the stat group lines of Exiled Exchange 2's newer data](tasks/104-stat-group-lines.md)
-- 105: [No hook runs ESLint or Prettier on ipc/](tasks/105-no-lint-or-format-for-ipc.md)
+- 105: [No hook runs ESLint or Prettier on app/ipc/](tasks/105-no-lint-or-format-for-ipc.md)
 - 106: [Renderer errors other than a failed price file load reach only the browser console](tasks/106-other-renderer-errors-in-console.md)
 - 107: [No run on a Mac has checked updates, the Accessibility prompt or the game's file paths](tasks/107-macos-run-not-checked.md)
-- 108: [dataParser unit tests that build a ValueConverterService need the game export](tasks/108-dataparser-unit-tests-need-the-export.md)
+- 108: [gamedata unit tests that build a ValueConverterService need the game export](tasks/108-dataparser-unit-tests-need-the-export.md)
 - 109: [No copied Expedition Logbook text shows what the logbook parsers do](tasks/109-expedition-logbook-parser-case.md)
 - 110: [The base percentile trade id and its texts remain without a filter](tasks/110-base-percentile-trade-id.md)
 - 111: [Nothing reads the gem field of the item data](tasks/111-unread-gem-field.md)

@@ -2,7 +2,7 @@
 
 **Status:** open
 **Area:** data
-**Origin:** [renderer/src/parser/match-stats.ts](../../../../renderer/src/parser/match-stats.ts)
+**Origin:** [app/renderer/src/parser/match-stats.ts](../../../../app/renderer/src/parser/match-stats.ts)
 **Verified:** 2026-10-20
 
 `STAT_BY_MATCH_STR` returns every stat with a matcher text, and `statMatchForLine()` in
@@ -27,7 +27,7 @@ not distinguish, so the parser takes the first in file order:
 The Spanish texts may be translation errors in the generated data, which is an assumption not
 checked against the game.
 
-Done looks like: a `dataParser` run that writes distinct texts where the game data has them, which
+Done looks like: a `gamedata` run that writes distinct texts where the game data has them, which
 depends on [052](052-dataparser-older-than-committed-data.md); for texts the game itself shares, a
 rule in `statMatchForLine()` that reads more of the item, such as its unique name; and a parser case
 for one such line.

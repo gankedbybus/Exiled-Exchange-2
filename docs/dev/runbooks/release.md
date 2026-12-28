@@ -5,7 +5,7 @@ A release is a published GitHub release on `davidcristian/Kalandra`. Its files a
 ([ADR-0001](../adr/ADR-0001-kalandra-continues-exiled-exchange-2.md), decision 1). Releasing is the
 maintainer's job. Every push, tag and release below needs the maintainer's go-ahead
 ([AGENTS.md](../../../AGENTS.md#safety)). Setting up a machine:
-[DEVELOPING.md](../../../DEVELOPING.md).
+[developing.md](../developing.md).
 
 This copy is released on `gankedbybus/Exiled-Exchange-2`, which `publish` in `main/electron-builder.yml` names, so an
 installed copy never updates to the original. GitHub Actions is off there: build with `npm run package` in `main/` and
@@ -27,22 +27,22 @@ merged pull request into `master` is a push to `master`. A tag push never starts
 
 - The `tests` job calls `test.yml` as a reusable workflow with `all_jobs: true`, so every job of
   that workflow runs on the pushed commit, whatever the changed paths.
-- The `renderer` job keeps `renderer/dist` as the `renderer-dist` workflow artifact for one day.
+- The `renderer` job keeps `app/renderer/dist` as the `renderer-dist` workflow artifact for one day.
 - The `package` job starts only after `tests` and `renderer` pass, so a commit on which a job of
   `test.yml` fails uploads nothing. It runs on `windows-2025` and `ubuntu-22.04`. Each
-  runs `npm ci` and `npm run build` in `main/`, then `npm run package "--" -p onTagOrDraft`, which
+  runs `npm ci` and `npm run build` in `app/main/`, then `npm run package "--" -p onTagOrDraft`, which
   is electron-builder with `GH_TOKEN` set to the workflow's `GITHUB_TOKEN`. The job gives that
   token `contents: write`, because GitHub lists draft releases only to a token with write access. A
   last step prints `latest.yml` or `latest-linux.yml`.
-- `main/electron-builder.yml` sets the targets: an NSIS installer and a portable exe on Windows, an
+- `app/main/electron-builder.yml` sets the targets: an NSIS installer and a portable exe on Windows, an
   AppImage on Linux and a universal dmg on macOS.
 - `.github/workflows/macos.yml`, the workflow named macOS, builds the dmg of a release once it is published and
   adds it with `latest-mac.yml`, since a hosted macOS runner can take hours to get.
 - Nothing is signed. `mac.identity` is `null`, and the workflow gives electron-builder no
   certificate for Windows. The download page tells users the app is unsigned.
 
-`-p onTagOrDraft` makes electron-builder (26.18.0, locked in `main/package-lock.json`) look for a
-GitHub release whose tag is `v` plus the `version` in `main/package.json`, and upload only into a
+`-p onTagOrDraft` makes electron-builder (26.18.0, locked in `app/main/package-lock.json`) look for a
+GitHub release whose tag is `v` plus the `version` in `app/main/package.json`, and upload only into a
 draft. The `npm run package` step of each `package` job logs one of three outcomes:
 
 | Release with that tag | Log | Result |
@@ -60,7 +60,7 @@ commit uploads last, and no run is cancelled in the middle of its uploads.
 
 ## The five version places
 
-`scripts/versioncheck.py` fails unless these have the same version. It prints `Version mismatch detected:` and the
+`tools/scripts/versioncheck.py` fails unless these have the same version. It prints `Version mismatch detected:` and the
 version it read from each place, and exits with 1, or prints `Version check passed. All versions are consistent.`
 It exits with 2 when it cannot read a file or a package file has no version string
 ([scripts.md](../modules/scripts.md#versioncheckpy)).
@@ -70,10 +70,10 @@ It exits with 2 when it cannot read a file or a package file has no version stri
 | `README.md` | The first `Kalandra-Setup-X.Y.Z`, in the downloads badge |
 | `.github/ISSUE_TEMPLATE/bug-report.yml` | The first list line that is a version: the top option of the Version dropdown |
 | `docs/.vitepress/config.js` | `appVersion: 'X.Y.Z'`, which the download links of a local build of the site use |
-| `main/package.json` | `version`, which `app.getVersion()` returns and electron-builder names files and the tag with |
-| `main/package-lock.json` | The top `version` and `packages[""].version` |
+| `app/main/package.json` | `version`, which `app.getVersion()` returns and electron-builder names files and the tag with |
+| `app/main/package-lock.json` | The top `version` and `packages[""].version` |
 
-`renderer/package.json` stays at `0.0.0`. Nothing reads it: the About page shows the version that
+`app/renderer/package.json` stays at `0.0.0`. Nothing reads it: the About page shows the version that
 main returns on `/config`. The pre-commit hook runs `versioncheck.py` when a `.js`, `.md`, `.yml` or
 `.json` file or the script itself changes, and the Lint & Format job of `test.yml` runs every hook
 ([architecture.md](../architecture.md#ci)).
@@ -88,19 +88,19 @@ main returns on `/config`. The pre-commit hook runs `versioncheck.py` when a `.j
    the Releases page, and `git ls-remote --tags origin vX.Y.Z` still prints nothing, because GitHub
    creates the tag when the release is published.
 3. **Set the version** in a working tree based on `master`:
-   - in `main/`, `npm version X.Y.Z --no-git-tag-version`, which writes `package.json` and both
+   - in `app/main/`, `npm version X.Y.Z --no-git-tag-version`, which writes `package.json` and both
      versions in `package-lock.json` and makes no commit or tag;
    - in `README.md`, the version in the downloads badge;
    - in `bug-report.yml`, a new `- X.Y.Z` line at the top of the Version options;
    - in `docs/.vitepress/config.js`, `appVersion`.
 
-   From the repo root, `python scripts/versioncheck.py` prints
+   From the repo root, `python tools/scripts/versioncheck.py` prints
    `Version check passed. All versions are consistent.`
 4. **Run the checks** that [AGENTS.md](../../../AGENTS.md#what-every-change-must-pass) lists for
    the parts changed since the last release, and `pre-commit run --all-files` for the bump itself.
 5. **Commit the bump on its own**, for example `chore: set the version to X.Y.Z`.
 6. **Push to master.** You should see:
-   - a Build run, which the bump starts because it changes `main/package.json`, whose `tests` jobs
+   - a Build run, which the bump starts because it changes `app/main/package.json`, whose `tests` jobs
      pass, whose two `package` jobs each log `uploading` once per file, and whose Hash step prints
      a `latest*.yml` with `version: X.Y.Z`;
    - a run of the Docs workflow (`pages.yml`), because the bump changes
@@ -113,7 +113,7 @@ main returns on `/config`. The pre-commit hook runs `versioncheck.py` when a `.j
    when you publish, so publish before anything else is pushed to `master`. You should see:
    - a run of the Docs workflow, after which the download page links to `X.Y.Z`, and still to the older dmg for macOS;
    - an installed copy finds the update at its next check, which runs at startup and every 16
-     hours (`main/src/AppUpdater.ts`). The NSIS install and the AppImage download it and install
+     hours (`app/main/src/AppUpdater.ts`). The NSIS install and the AppImage download it and install
      it on exit. The portable exe only reports it. The macOS build reports it too, once the
      release has its `latest-mac.yml`;
    - a run of the macOS workflow, which adds `Kalandra-X.Y.Z-universal.dmg` to the release, and a second Docs run after
@@ -130,18 +130,18 @@ Build run on `master` in the Actions tab and choose Re-run all jobs.
 ## When it fails
 
 - **`Version mismatch detected:`** The lines after it name each file and the version read there.
-  Fix the file that differs and run `python scripts/versioncheck.py` again.
+  Fix the file that differs and run `python tools/scripts/versioncheck.py` again.
 - **`git ls-remote --tags origin vX.Y.Z` prints a tag in step 2.** The tag exists on `origin`, from
   Exiled Exchange 2 or from an earlier release, and a release made now would point at its commit.
   Set a version whose tag does not exist.
 - **The `package` jobs are skipped.** A job under `tests` failed on that commit, so nothing was
   uploaded. Its log names the failed step. Fix the cause on `master` and push. Build starts again
-  only for a push that changes `main/`, `renderer/`, `ipc/`, `main.yml` or `test.yml`, and Re-run
+  only for a push that changes `app/main/`, `app/renderer/`, `app/ipc/`, `main.yml` or `test.yml`, and Re-run
   all jobs builds the same commit again, so a fix outside them uploads nothing until the next push
   that changes one of them
   ([refinement 113](../refinements/tasks/113-build-not-started-by-a-fix-outside-the-app.md)).
 - **`skipped publishing` although the draft exists.** The draft's tag is not `vX.Y.Z` for the
-  version in `main/package.json`, or the token cannot see drafts: GitHub lists draft releases only
+  version in `app/main/package.json`, or the token cannot see drafts: GitHub lists draft releases only
   to a token with write access, which `permissions: contents: write` on the `package` job in
   `main.yml` gives. Fix the cause, then choose Re-run all jobs on that Build run. Re-running only
   `package` needs the `renderer-dist` artifact, which is kept for one day.
@@ -155,5 +155,8 @@ Build run on `master` in the Actions tab and choose Re-run all jobs.
   Re-run all jobs; the new uploads replace the files with the same names.
 - **The macOS run fails with `The job was not acquired by Runner`.** No hosted macOS runner was free. Choose Re-run
   all jobs later; the other downloads are not affected.
+- **The macOS run started by hand fails at its first `npm ci`.** The tag is older than the move of the app into `app/`,
+  and the workflow on `master` looks for the new folders. Start the workflow from that tag instead of from `master`:
+  `gh workflow run macos.yml --ref <tag> -f tag=<tag>`.
 - **A download link returns 404 after publishing.** A file name in the release differs from the
   name `docs/download.md` builds. Compare the two.
