@@ -169,34 +169,29 @@ describe("enableValuableFilters", () => {
     };
     const belt = MagicFineBelt.rawText;
 
-    it("is searched among magic items of any level with a modifier of tier 1", () => {
+    it("is searched among magic items of any level, without a Rarity: Magic stat filter", () => {
       expect(search(belt)).toEqual(["magic", undefined]);
       expect(
         activeStats(parsed(belt), true).filter(
-          ({ statRef }) => statRef === MAGIC,
+          ({ tradeId }) => tradeId[0] === "item.rarity_magic",
         ),
-      ).toEqual([
-        expect.objectContaining({ disabled: false, hidden: undefined }),
-      ]);
-      expect(defaultSearch(parsed(belt), false).rarity).toBe("nonunique");
+      ).toEqual([]);
+      expect(defaultSearch(parsed(belt), false).rarity).toBe("magic");
     });
 
-    it("is searched among all items without one, or when nobody can craft on it", () => {
+    it("is searched among magic items too without a modifier of tier 1, or when nobody can craft on it", () => {
       const texts = [
         belt.replace("(Tier: 1)", "(Tier: 2)"),
         `${belt}--------\nCorrupted\n`,
       ];
-      expect(texts.map((text) => search(text)[0])).toEqual([
-        "nonunique",
-        "nonunique",
-      ]);
+      expect(texts.map((text) => search(text)[0])).toEqual(["magic", "magic"]);
     });
 
-    it("is searched among all items when the modifier of tier 1 is not searched", () => {
+    it("is searched among magic items when the modifier of tier 1 is not searched", () => {
       const thorns = MagicWarlordCuirass.rawText
         .replace("Item Level: 81", "Item Level: 60")
         .replace(/\{ Suffix[^]*$/, "");
-      expect(search(thorns)[0]).toBe("nonunique");
+      expect(search(thorns)[0]).toBe("magic");
     });
   });
 
