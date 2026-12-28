@@ -146,6 +146,36 @@ describe("the hotkey that checks a currency flip", () => {
     expect(text).toMatch(/Sell: 1 div : 14.71 Orb of Alchemy/);
   });
 
+  it("buys Perfect Orbs of Augmentation with Exalted Orbs and sells them for Chaos Orbs", async () => {
+    const { read, item } = await start();
+    const augs = "Perfect Orb of Augmentation";
+    await read(augs, "Exalted Orb", "1 : 20");
+    expect(await panelText()).toContain(
+      `I Want: Chaos Orb / Divine Orb. I Have: ${augs}.`,
+    );
+    await read("Chaos Orb", augs, "2 : 1");
+    expect(item.value).toBe(augs);
+    const text = await panelText();
+    // 2 chaos are worth 2 * 299 / 26.5 exalted
+    expect(text).toContain("+12.8% worth it");
+    expect(text).toMatch(
+      /Spend 20 ex .*Buy about 1 Perfect Orb of Augmentation .*Sell for about 2 chaos .*Worth about 22.57 ex/,
+    );
+    expect(text).not.toContain("Other routes:");
+  });
+
+  it("lists the other routes under the best one", async () => {
+    const { read } = await start();
+    await read("Orb of Alchemy", "Exalted Orb", "1 : 5");
+    await read("Chaos Orb", "Orb of Alchemy", "1 : 2.2");
+    await read("Divine Orb", "Orb of Alchemy", "1 : 50");
+    const text = await panelText();
+    expect(text).toMatch(/\+19.6% worth it .*Sell for about \S+ div/);
+    expect(text).toContain(
+      "Other routes: Buy with ex, sell for chaos: +2.6% marginal",
+    );
+  });
+
   it("says that the item has no ratio after one that it could not read", async () => {
     const { read } = await start();
     await read("Orb of Alchemy", "Chaos Orb", "");

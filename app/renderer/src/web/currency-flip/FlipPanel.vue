@@ -44,6 +44,17 @@
             t(":gain", [signed(best.stake * best.margin), short(best.start)])
           }}
         </div>
+        <div v-if="others.length" class="mt-2">
+          <div class="text-gray-400">{{ t(":others") }}</div>
+          <div
+            v-for="flip of others"
+            :key="`${flip.start}/${flip.end}`"
+            :class="COLORS[flip.result]"
+          >
+            {{ t(":route", [short(flip.start), short(flip.end)]) }}
+            {{ percent(flip.margin) }} {{ t(RESULTS[flip.result]) }}
+          </div>
+        </div>
       </template>
       <div v-else-if="rates.length" class="mt-2 text-gray-300">
         {{ t(next.side === "buy" ? ":next_buy" : ":next_sell", next) }}
@@ -107,7 +118,7 @@ const SHORT: Partial<Record<string, string>> = {
 
 const amount = (value: number) => String(Number(value.toPrecision(4)));
 
-/** The best flip of the pair that the last key press read, beside the Currency Exchange. */
+/** The flips of the item that the last key press read, the best one in full, beside the Currency Exchange. */
 export default defineComponent({
   setup() {
     const { t } = useI18nNs("currency_flip");
@@ -144,6 +155,11 @@ export default defineComponent({
           }
         );
       }),
+      others: computed(() =>
+        flips.value
+          .slice(1)
+          .map((flip) => ({ ...flip, result: flipResult(flip) })),
+      ),
       style: computed(() => {
         const right = viewport.value.width - WIDTH - GAP;
         const left = place.value

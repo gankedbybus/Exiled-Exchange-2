@@ -619,6 +619,8 @@
     "sell": "Sell for about {0} {1}",
     "back": "Worth about {0} {1}",
     "gain": "Gain: {0} {1}",
+    "others": "Other routes:",
+    "route": "Buy with {0}, sell for {1}:",
     "worth_it": "worth it",
     "marginal": "marginal",
     "loss": "no flip",

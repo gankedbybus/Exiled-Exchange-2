@@ -11,15 +11,16 @@ It works on Windows. It only reads the screen, once per key press. It never plac
 
 1. Open the Currency Exchange. Set **I Want** to the item and **I Have** to **Chaos Orb**, and press `F7`. This is what
    you pay for it.
-2. Set **I Want** to **Divine Orb** or **Exalted Orb** and **I Have** to the item, and press `F7` again. This is what you
+2. Set **I Want** to another of the three, such as **Divine Orb**, and **I Have** to the item, and press `F7` again. This is what you
    get for it.
 
-Any two of the three currencies work, in either order. The two directions of a pair have different ratios, so Kalandra never
+Any two of Chaos, Divine and Exalted Orbs work, in either order: you can buy Perfect Orbs of Augmentation with Exalted
+Orbs and sell them for Chaos Orbs. Read the sale for a third currency too, and the panel compares both. The two directions of a pair have different ratios, so Kalandra never
 uses the ratio of one for the other: read the direction that you want to trade in. The panel says which one is missing.
 
 The panel beside the exchange lists each ratio that it read and what a Divine Orb and an Exalted Orb are worth in Chaos
 Orbs. After the second ratio it also shows the best flip of the trades that you read, such as `+6.0% worth it`, with an example: what you spend,
-how many you buy, what they sell for, and the gain. The amounts are approximate and leave out the gold cost.
+how many you buy, what they sell for, and the gain. The other routes that you read are listed under it with their gain. The amounts are approximate and leave out the gold cost.
 
 | Result | What it means |
 | --- | --- |

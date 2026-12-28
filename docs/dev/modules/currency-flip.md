@@ -1,7 +1,7 @@
 # Currency flip: checking a flip on the Currency Exchange
 
 **Purpose.** A press of `screenReading.flipKey` reads the pair and the market ratio of the open Currency Exchange, and the
-overlay shows the best flip of the item ([user page](../../currency-flip.md)). Reasons:
+overlay shows the flips of the item, the best one in full ([user page](../../currency-flip.md)). Reasons:
 [ADR-0017](../adr/ADR-0017-currency-flip.md).
 
 ## Public contract
