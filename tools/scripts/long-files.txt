@@ -11,7 +11,7 @@
 368 app/renderer/src/web/item-search/WidgetItemSearch.vue
 409 app/renderer/src/web/overlay/OverlayWindow.vue
 337 app/renderer/src/web/overlay/Widget.vue
-309 app/renderer/src/web/price-check/CheckedItem.vue
+311 app/renderer/src/web/price-check/CheckedItem.vue
 443 app/renderer/src/web/price-check/PriceCheckWindow.vue
 607 app/renderer/src/web/price-check/filters/FilterModifier.vue
 433 app/renderer/src/web/price-check/filters/FiltersBlock.vue

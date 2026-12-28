@@ -19,7 +19,7 @@ The only official download sites are <https://davidcristian.github.io/Kalandra/d
 
 This is a changed copy of Kalandra 0.28.0, made in December 2026 and not supported by its author:
 
-- A magic item is searched among magic items, and by its open prefix or suffix.
+- A magic item is searched among magic items, by its open prefix or suffix, and on the **Base item** tab when it has one.
 - The results of a price check show as soon as they arrive.
 - A hotkey checks whether an item is worth flipping on the Currency Exchange.
 - It is installed and updated from [its own releases](https://github.com/gankedbybus/Exiled-Exchange-2/releases).

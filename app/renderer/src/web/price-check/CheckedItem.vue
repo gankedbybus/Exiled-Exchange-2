@@ -73,6 +73,7 @@ import { apiToSatisfySearch } from "./trade/common";
 import PriceTrend from "./trends/PriceTrend.vue";
 import FiltersBlock from "./filters/FiltersBlock.vue";
 import { createPresets } from "./filters/create-presets";
+import { openBaseItemTab } from "./filters/opening-tab";
 import StackValue from "./stack-value/StackValue.vue";
 import FilterName from "./filters/FilterName.vue";
 import Tip from "../help/Tip.vue";
@@ -140,7 +141,7 @@ export default defineComponent({
         const prevCurrency =
           presets.value != null ? itemFilters.value.trade.currency : undefined;
 
-        presets.value = createPresets(
+        const created = createPresets(
           item,
           presetOptions({
             league: leagues.selectedId.value ?? "",
@@ -150,6 +151,7 @@ export default defineComponent({
             ),
           }),
         );
+        presets.value = openBaseItemTab(item, created);
 
         if (
           (!props.advancedCheck && !widget.value.smartInitialSearch) ||

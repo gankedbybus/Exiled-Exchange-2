@@ -43,7 +43,7 @@ that the route needs ([main.md](main.md)).
   normal item, a non-unique item that is not craftable, the non-unique categories listed there and a currency item
   with a trial count (`item.trials.numberOfTrials`) get one exact preset (`filters.preset_exact`). A unique in
   `PRESET_UNIQUES` gets `createUniquePresets`. Every other item gets "Pseudo" (`filters.preset_pseudo`), plus
-  "Base item" (`filters.preset_base_item`) when `hasCraftingValue` is true and `likelyFinishedItem` is false.
+  "Base item" (`filters.preset_base_item`) when `hasCraftingValue` is true and `likelyFinishedItem` is false. "Pseudo" is the active one, and stash prices search with it. `CheckedItem.vue` opens "Base item" for a magic item (`openBaseItemTab` in `opening-tab.ts`).
   `hasCraftingValue` (`filters/common.ts`) skips the item level test for a category whose `maxUsefulItemLevel`
   is 1: tablets, jewels and waystones. `totalResistanceOfBase` (`filters/base-item-resistance.ts`) puts the total elemental resistance in place of a magic item's explicit ones in "Base item", but not of one with a chaos part.
 - `createFilters` (`create-item-filters.ts`) returns the `ItemFilters`: name, base type, rarity, sockets,
