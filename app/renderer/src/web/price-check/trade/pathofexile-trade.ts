@@ -20,6 +20,7 @@ import {
 } from "./common";
 import { STAT_BY_REF, CLIENT_STRINGS as _$, type Stat } from "@/assets/data";
 import { RateLimiter } from "./RateLimiter";
+import { withEnabledStats } from "./enabled-stats";
 import { readTradeData } from "./trade-response";
 import { ModifierType } from "@/parser/modifiers";
 import { Cache } from "./Cache";
@@ -831,17 +832,10 @@ export function createTradeRequest(
         STAT_BY_REF(TOTAL_MODS_TEXT.EMPTY_MODIFIERS[stat.option.value]);
       const emptyId = emptyStat?.trade.ids?.[ModifierType.Pseudo][0];
       if (emptyId && stat.roll) {
-        query.stats.push({
-          type: "count",
-          value: { min: 1, max: 1 },
+        query.stats[0].filters.push({
+          id: emptyId,
+          value: { ...getMinMax(stat.roll) },
           disabled: stat.disabled,
-          filters: [
-            {
-              id: emptyId,
-              value: { ...getMinMax(stat.roll) },
-              disabled: stat.disabled,
-            },
-          ],
         });
       }
     } else if (
@@ -1111,7 +1105,7 @@ export async function requestTradeResultList(
           "Accept": "application/json",
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(body),
+        body: JSON.stringify(withEnabledStats(body)),
       },
     );
     adjustRateLimits(RATE_LIMIT_RULES.SEARCH, response.headers);

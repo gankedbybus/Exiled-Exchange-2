@@ -252,9 +252,7 @@ describe("the stash pricer", () => {
       expect(body).toContain(
         '"id":"explicit.stat_51994685","value":{"min":30},"disabled":false',
       );
-      expect(body).toContain(
-        '"id":"explicit.stat_1102738251","value":{"min":0.22},"disabled":true',
-      );
+      expect(body).not.toContain("explicit.stat_1102738251");
       const price = present(priceOf("amulet"));
       expect(price).toMatchObject({ status: "priced", source: "listings" });
       if (price.status !== "priced") throw new Error("Not priced");

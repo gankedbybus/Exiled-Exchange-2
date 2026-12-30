@@ -32,7 +32,7 @@ it("makes the next search and its fetches ask the site again, which otherwise ke
     "@/web/price-check/trade/pathofexile-trade"
   );
   // Only the key of the kept answer reads this body
-  const body = JSON.parse('{ "query": { "type": "any" } }');
+  const body = JSON.parse('{ "query": { "stats": [] } }');
   const search = async () => {
     // The limiters allow few requests before the site has sent its limits
     await vi.advanceTimersByTimeAsync(20_000);
