@@ -151,18 +151,17 @@
     <template #name>{{ t(":error") }}</template>
     <p>{{ t(":error_detail", [error]) }}</p>
     <template #actions>
-      <button class="btn" @click="execSearch">{{ t("Retry") }}</button>
-      <button class="btn" @click="openTradeLink">{{ t("Browser") }}</button>
+      <error-actions :get-page="getTradePage" @retry="execSearch" />
     </template>
   </ui-error-box>
 </template>
 
 <script lang="ts">
 import { defineComponent, PropType, computed, watch, shallowRef } from "vue";
-import { injectShowBrowser } from "@/web/overlay/injections";
 import { useI18nNs } from "@/web/i18n";
 import UiErrorBox from "@/web/ui/UiErrorBox.vue";
-import { builtInBrowserLink, exchangePage } from "./trade-page";
+import { exchangePage } from "./trade-page";
+import ErrorActions from "./ErrorActions.vue";
 import { priceCheckConfig } from "@/web/price-check/price-check-config";
 import { ItemFilters } from "../filters/interfaces";
 import { ParsedItem } from "@/parser";
@@ -174,7 +173,7 @@ import { useBulkApi, useShownRows } from "./bulk-api";
 const slowdown = artificialSlowdown(0);
 
 export default defineComponent({
-  components: { OnlineFilter, TradeLinks, UiErrorBox },
+  components: { ErrorActions, OnlineFilter, TradeLinks, UiErrorBox },
   props: {
     filters: {
       type: Object as PropType<ItemFilters>,
@@ -188,8 +187,6 @@ export default defineComponent({
   setup(props) {
     const widget = computed(() => priceCheckConfig());
     const { error, result, search } = useBulkApi();
-
-    const showBrowser = injectShowBrowser();
 
     const useExalts = computed(() => widget.value.coreCurrency === "exalted");
 
@@ -257,13 +254,6 @@ export default defineComponent({
       },
       showSeller: computed(() => widget.value.showSeller),
       getTradePage,
-      openTradeLink() {
-        showBrowser(
-          builtInBrowserLink(
-            exchangePage(props.filters, props.item, ["mirror"]),
-          ),
-        );
-      },
     };
   },
 });

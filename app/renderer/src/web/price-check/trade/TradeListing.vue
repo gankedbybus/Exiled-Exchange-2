@@ -106,18 +106,17 @@
       {{ errorFix }}
     </div>
     <template #actions>
-      <button class="btn" @click="execSearch">{{ t("Retry") }}</button>
-      <button class="btn" @click="openTradeLink">{{ t("Browser") }}</button>
+      <error-actions :get-page="getTradePage" @retry="execSearch" />
     </template>
   </ui-error-box>
 </template>
 
 <script lang="ts">
 import { defineComponent, computed, watch, PropType } from "vue";
-import { injectShowBrowser } from "@/web/overlay/injections";
 import { useI18nNs } from "@/web/i18n";
 import UiErrorBox from "@/web/ui/UiErrorBox.vue";
-import { builtInBrowserLink, searchPage } from "./trade-page";
+import { searchPage } from "./trade-page";
+import ErrorActions from "./ErrorActions.vue";
 import { priceCheckConfig } from "@/web/price-check/price-check-config";
 import { ItemFilters, StatFilter } from "../filters/interfaces";
 import { ParsedItem } from "@/parser";
@@ -137,6 +136,7 @@ const MIN_ROWS = 17;
 
 export default defineComponent({
   components: {
+    ErrorActions,
     ExtractionValue,
     OnlineFilter,
     SuggestedPrice,
@@ -169,8 +169,6 @@ export default defineComponent({
     );
 
     const { error, searchResult, groupedResults, search } = useTradeApi();
-
-    const showBrowser = injectShowBrowser();
 
     const { t } = useI18nNs("trade_result");
 
@@ -215,9 +213,6 @@ export default defineComponent({
       }),
       showSeller: computed(() => widget.value.showSeller),
       getTradePage,
-      openTradeLink() {
-        showBrowser(builtInBrowserLink(getTradePage()));
-      },
       isGem: computed(
         () => props.item.category && GEM.has(props.item.category),
       ),

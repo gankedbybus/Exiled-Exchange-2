@@ -216,8 +216,8 @@ the bottom of the screen, beside the window, turns red while requests wait. Clic
   or suffix. A modifier line that Kalandra cannot match to a stat the trade site searches for its modifier type
   shows as **Not recognized modifier**, without a filter.
 - **POE2 language doesn't match Kalandra**: set the same language in the game and in the General settings.
-- **Trade site request failed**: **Retry** sends the search again and **Browser** opens it in the built-in browser.
-  Read [Query is too complex](/complex-query) and [Invalid JSON](/invalid-json) for the two common messages.
+- **Trade site request failed**: **Retry** sends the search again, **Sign in** opens it in the built-in browser and
+  **Browser** in your default browser. Read [Query is too complex](/complex-query) and [Invalid JSON](/invalid-json).
 - **Failed to load leagues**: read [Failed to load leagues](/failed-load-leagues).
 - For an unidentified unique, the window lists the uniques with that base type. Click the one you have.
 

@@ -20,7 +20,7 @@ check: a page that tells people from automated programs.
 ## Fix it
 
 1. Open the trade site in your normal browser. If it does not load, wait until it is back, then click **Retry**.
-2. If the trade site works, click **Browser** in the error box. It opens the same search on the trade site in the
+2. If the trade site works, click **Sign in** in the error box. It opens the same search on the trade site in the
    [built-in browser](/price-check#built-in-browser). Complete any check the page shows.
 3. Click **Retry**. A check passed in the built-in browser also applies to Kalandra's own trade requests.
 
