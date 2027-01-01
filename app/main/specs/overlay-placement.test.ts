@@ -1,10 +1,10 @@
 import type { Rectangle } from "electron";
 import { OverlayController } from "electron-overlay-window";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { GameConfig } from "../src/host-files/GameConfig";
 import { Logger } from "../src/RemoteLogger";
 import { Shortcuts } from "../src/shortcuts/Shortcuts";
 import { GameWindow } from "../src/windowing/GameWindow";
+import { electronOverlayHost } from "../src/windowing/overlay-host";
 import { OverlayWindow } from "../src/windowing/OverlayWindow";
 import type { FakePlacedWindow, FakeScreen } from "./fake-displays";
 import { globalShortcut } from "./fake-global-shortcut";
@@ -25,7 +25,7 @@ const desktop = {
   },
 };
 
-// It would start PowerShell for a window that is not real
+// It would call Windows for a window that is not real
 vi.mock("../src/windowing/taskbar-flag", () => ({
   showTaskbarBeside: async () => {},
 }));
@@ -214,13 +214,7 @@ describe("the overlay's place on Windows", () => {
     const target = showGame(5120, 2160, 1.5);
     const logger = new Logger(server);
     const overlay = createOverlay();
-    const shortcuts = new Shortcuts(
-      logger,
-      overlay,
-      game,
-      new GameConfig(logger),
-      server,
-    );
+    const shortcuts = new Shortcuts(logger, overlay, game, server);
     shortcuts.updateActions({
       shortcuts: [
         {
@@ -345,9 +339,12 @@ describe("the overlay's place on Windows", () => {
     expect(desktop.overlay.pixels).toEqual(target);
   });
 
-  it("leaves the place to the library outside Windows", () => {
-    onPlatform("linux");
-    showGame(5120, 2160, 1);
+  it.each<[NodeJS.Platform, number]>([
+    ["linux", 1],
+    ["darwin", 2],
+  ])("leaves the place to the library on %s at scale %d", (platform, scale) => {
+    onPlatform(platform);
+    showGame(5120, 2160, scale);
     const overlay = createOverlay();
 
     scaleOverlay(1.5);
@@ -355,5 +352,77 @@ describe("the overlay's place on Windows", () => {
     vi.advanceTimersByTime(1000);
 
     expect(desktop.overlay.pixels).toMatchObject({ width: 1200, height: 900 });
+  });
+});
+
+describe("the overlay's place on Linux, where the library gives the pixels of the game as DIPs", () => {
+  const placeAsDips = () => {
+    desktop.overlay.setBounds(OverlayController.targetBounds);
+  };
+
+  beforeEach(() => {
+    onPlatform("linux");
+  });
+
+  it.each([
+    [3840, 2160, 2],
+    [3840, 2160, 1.5],
+    [2560, 1440, 1.25],
+  ])(
+    "covers a game window of %d x %d pixels at scale %d",
+    (width, height, scale) => {
+      const target = showGame(width, height, scale);
+      createOverlay();
+      placeAsDips();
+      expect(desktop.overlay.pixels.width).toBe(width * scale);
+
+      vi.advanceTimersByTime(100);
+
+      expectOverGame(target);
+    },
+  );
+
+  it("covers a game window that does not start at the edge, on the second display", () => {
+    const target = { x: 2660, y: 50, width: 3000, height: 2000 };
+    desktop.screen.displays = [
+      {
+        pixels: { x: 0, y: 0, width: 2560, height: 1440 },
+        dips: { x: 0, y: 0 },
+        scale: 2,
+      },
+      {
+        pixels: { x: 2560, y: 0, width: 3840, height: 2160 },
+        dips: { x: 1280, y: 0 },
+        scale: 2,
+      },
+    ];
+    OverlayController.targetBounds = target;
+    createOverlay();
+    placeAsDips();
+
+    vi.advanceTimersByTime(100);
+
+    expectOverGame(target);
+  });
+});
+
+describe("the overlay's place in native Wayland, where the host gives the bounds of the game in DIPs", () => {
+  it("leaves the place to the host at scale 2", () => {
+    onPlatform("linux");
+    showGame(3840, 2160, 2);
+    const inDips = { x: 0, y: 0, width: 1920, height: 1080 };
+    const host = {
+      ...electronOverlayHost(),
+      targetBounds: inDips,
+      usesLogicalCoords: true,
+    };
+    game = new GameWindow(host);
+    const overlay = new OverlayWindow(server, new Logger(server), game, host);
+
+    desktop.overlay.setBounds(inDips);
+    vi.advanceTimersByTime(100);
+    overlay.coverGame();
+
+    expect(desktop.overlay.getBounds()).toEqual(inDips);
   });
 });

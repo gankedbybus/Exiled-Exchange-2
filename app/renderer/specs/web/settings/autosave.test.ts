@@ -4,6 +4,7 @@ import type { IpcEvent } from "@ipc/types";
 import { present } from "@specs/present";
 import { Host } from "@/web/background/IPC";
 import type { Config } from "@/web/Config";
+import type { PriceCheckWidget } from "@/web/overlay/widgets";
 
 // PriceTrend.vue imports vue3-apexcharts, which reads window when it loads; no test draws a chart
 vi.mock("vue3-apexcharts", () => ({ default: {} }));
@@ -179,6 +180,33 @@ describe("the automatic saving of the settings", () => {
       autoSaveSettings: true,
       fontSize: 20,
     });
+  });
+
+  it("sends the change that turns the built-in browser off only without Cancel, since main then deletes its data", () => {
+    const browser = (config: Config) =>
+      present(findWidget<PriceCheckWidget>("price-check", config));
+    const passed = () =>
+      sent.flatMap((event) =>
+        event.name === "CLIENT->MAIN::update-host-config"
+          ? [event.payload.builtinBrowser]
+          : [],
+      );
+    actual.AppConfig().autoSaveSettings = false;
+    browser(actual.AppConfig()).builtinBrowser = true;
+    settingsDraft.open(actual.AppConfig());
+    browser(copy()).builtinBrowser = false;
+    vi.advanceTimersByTime(PAUSE_MS);
+    // Cancel hides the window, which then does this
+    autosave.flush();
+    settingsDraft.close(actual.AppConfig());
+    expect(sent).toEqual([]);
+    expect(browser(actual.AppConfig()).builtinBrowser).toBe(true);
+
+    actual.AppConfig().autoSaveSettings = true;
+    settingsDraft.open(actual.AppConfig());
+    browser(copy()).builtinBrowser = false;
+    vi.advanceTimersByTime(PAUSE_MS);
+    expect(passed()).toEqual([false]);
   });
 
   it("waits for Save after an import, which replaces every setting", () => {

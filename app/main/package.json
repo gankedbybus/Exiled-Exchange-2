@@ -1,6 +1,6 @@
 {
   "name": "kalandra",
-  "version": "0.28.0",
+  "version": "1.2.0",
   "private": true,
   "license": "AGPL-3.0-only",
   "scripts": {
@@ -23,10 +23,10 @@
   "main": "dist/main.js",
   "dependencies": {
     "electron-overlay-window": "4.0.2",
+    "koffi": "3.5.1",
     "uiohook-napi": "1.5.x"
   },
   "devDependencies": {
-    "@types/ini": "^4.1.0",
     "@types/node": "24.x.x",
     "@types/ws": "^8.5.3",
     "@vitest/coverage-v8": "^4.1.12",
@@ -37,7 +37,6 @@
     "esbuild": "^0.28.2",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.1.8",
-    "ini": "^6.0.0",
     "neostandard": "^0.14.1",
     "prettier": "3.4.2",
     "typescript": "5.9.x",
@@ -49,6 +48,7 @@
     "electron-overlay-window@4.0.2": true,
     "electron-winstaller@5.4.0": true,
     "esbuild@0.28.2": true,
+    "koffi@3.5.1": false,
     "uiohook-napi@1.5.4": true
   }
 }

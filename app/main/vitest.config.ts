@@ -4,13 +4,18 @@ export default defineConfig({
   test: {
     coverage: {
       include: ["src/**/*.ts"],
+      // Most tests of this file run shell scripts, so they run only on Linux, where CI measures it
+      exclude:
+        process.platform === "linux"
+          ? []
+          : ["src/wayland/wayland-clipboard.ts"],
       reporter: ["text-summary"],
       // The floor CI checks with --coverage; raise a number when the tests cover more
       thresholds: {
-        statements: 93.3,
-        branches: 92.8,
-        functions: 95.2,
-        lines: 93.2,
+        statements: 96.0,
+        branches: 94.5,
+        functions: 96.2,
+        lines: 96.5,
       },
     },
   },

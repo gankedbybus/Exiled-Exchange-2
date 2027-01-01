@@ -1,5 +1,6 @@
 import { EventEmitter } from "node:events";
 import type { Point, Rectangle } from "electron";
+import { FakeSession } from "./fake-session";
 
 /** A display with its place in screen pixels and in DIPs, and its scale. */
 export interface FakeDisplay {
@@ -71,6 +72,20 @@ export class FakeScreen extends EventEmitter {
     return largestOverlap(this.displays, inPixels, pixels);
   }
 
+  screenToDipPoint = ({ x, y }: Point): Point => {
+    const { dips, pixels, scale } = this.displayOf({
+      ...{ x, y },
+      ...{ width: 1, height: 1 },
+    });
+    return {
+      x: dips.x + (x - pixels.x) / scale,
+      y: dips.y + (y - pixels.y) / scale,
+    };
+  };
+
+  getDisplayNearestPoint = ({ x, y }: Point) =>
+    this.getDisplayMatching({ x, y, width: 1, height: 1 });
+
   screenToDipRect = (window: FakePlacedWindow | null, pixels: Rectangle) =>
     this.toDips(this.displayOf(window ? window.pixels : pixels), pixels);
 }
@@ -83,6 +98,9 @@ export class FakePlacedWindow extends EventEmitter {
   /** The calls of `setBounds()`. */
   placements = 0;
   readonly webContents = Object.assign(new EventEmitter(), {
+    session: new FakeSession(),
+    getUserAgent: () => "",
+    setUserAgent: () => {},
     setWindowOpenHandler: () => {},
   });
 

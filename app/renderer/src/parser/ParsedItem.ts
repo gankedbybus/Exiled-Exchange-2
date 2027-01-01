@@ -25,7 +25,7 @@ export interface EditorItem {
   name: string;
   refName: string;
   icon: string;
-  displayString: string;
+  displayString: string; // Without the increases that an item gives to the effect
   stats: AugmentLineData[];
   baseItem: BaseType;
 }
@@ -128,10 +128,18 @@ export function createVirtualItem(
 }
 
 export function itemIsModifiable(item: ParsedItem) {
+  return item.info.craftable && !isLocked(item);
+}
+
+/** Returns whether the quality of the item can still be raised. A unique's can, although its modifiers stay. */
+export function canGainQuality(item: ParsedItem): boolean {
   return (
-    item.info.craftable &&
-    !item.isCorrupted &&
-    !item.isMirrored &&
-    !item.isSanctified
+    (Boolean(item.info.craftable) || item.rarity === ItemRarity.Unique) &&
+    !isLocked(item)
   );
+}
+
+/** Returns whether the item is corrupted, mirrored or sanctified, so that a Divine Orb and most others cannot change it. */
+export function isLocked(item: ParsedItem): boolean {
+  return Boolean(item.isCorrupted || item.isMirrored || item.isSanctified);
 }

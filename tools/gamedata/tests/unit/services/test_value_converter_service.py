@@ -16,17 +16,21 @@ from constants.known_stats import (
     ALLOCATES_NOTABLE,
     BETTER_LOOKUP,
     DISCONNECTED_PASSIVES_AROUND_KEYSTONE,
+    GREATER_AFFINITY,
     JEWEL_RADIUS_CHANGE,
     JEWEL_RING_RADIUS,
+    LESSER_AFFINITY,
     MAGES_LEGACY,
+    MODERATE_AFFINITY,
     SUPPORTED_VALUES,
     TIME_LOST_HISTORIC_JEWEL,
+    ULTIMATUM_WAGER_TYPE,
     UNIQUE_JEWEL_PLUS_LEVEL,
     VALUE_TO_DESCRIPTION_ID,
     VALUE_TO_REF,
     VIVISECTION_KEYSTONE,
 )
-from constants.lang import ENGLISH, GERMAN
+from constants.lang import ENGLISH, GERMAN, JAPANESE
 from services.value_converter_service import ValueConverterService, placeholder_text
 
 
@@ -63,10 +67,13 @@ def filler_texts(count: int) -> list[str]:
     "hash_val",
     [
         JEWEL_RADIUS_CHANGE,
-        JEWEL_RING_RADIUS,
         ALLOCATES_NOTABLE,
         DISCONNECTED_PASSIVES_AROUND_KEYSTONE,
         UNIQUE_JEWEL_PLUS_LEVEL,
+        ULTIMATUM_WAGER_TYPE,
+        LESSER_AFFINITY,
+        MODERATE_AFFINITY,
+        GREATER_AFFINITY,
     ],
 )
 def test_agg_by_hash_builds_one_option_stat_from_the_rows_of_a_value_stat(hash_val):
@@ -296,19 +303,19 @@ def test_the_service_reads_the_blight_tables_only_for_a_notable(
 ):
     FakeGameStore.exports = {ENGLISH: {}}
     monkeypatch.setattr("services.value_converter_service.GameStore", FakeGameStore)
-    ring_id = f"explicit.stat_{JEWEL_RING_RADIUS}"
+    radius_id = f"explicit.stat_{JEWEL_RADIUS_CHANGE}"
     notable_id = f"enchant.stat_{ALLOCATES_NOTABLE}"
     service = ValueConverterService(ENGLISH)
 
-    ring = service.convert_value_stats_to_trade(
+    radius = service.convert_value_stats_to_trade(
         pd.DataFrame(
             [
                 {
-                    "hash": JEWEL_RING_RADIUS,
-                    "text": "Tiny Ring",
+                    "hash": JEWEL_RADIUS_CHANGE,
+                    "text": "Medium",
                     "value": 1,
                     "type": "explicit",
-                    "id": ring_id,
+                    "id": radius_id,
                 }
             ]
         )
@@ -328,7 +335,7 @@ def test_the_service_reads_the_blight_tables_only_for_a_notable(
         )
     )
 
-    assert ring["matchers"].tolist() == [[{"string": "Tiny Ring", "value": 1}]]
+    assert radius["matchers"].tolist() == [[{"string": "Medium", "value": 1}]]
     assert notable["matchers"].tolist() == [
         [
             {
@@ -345,23 +352,23 @@ def test_the_service_reads_the_blight_tables_only_for_a_notable(
 
 
 def test_convert_value_stats_to_trade_builds_one_stat_per_supported_hash():
-    ring_id = f"explicit.stat_{JEWEL_RING_RADIUS}"
+    radius_id = f"explicit.stat_{JEWEL_RADIUS_CHANGE}"
     notable_id = f"enchant.stat_{ALLOCATES_NOTABLE}"
     stats = pd.DataFrame(
         [
             {
-                "hash": JEWEL_RING_RADIUS,
-                "text": "Small Ring",
+                "hash": JEWEL_RADIUS_CHANGE,
+                "text": "Large",
                 "value": 2,
                 "type": "explicit",
-                "id": ring_id,
+                "id": radius_id,
             },
             {
-                "hash": JEWEL_RING_RADIUS,
-                "text": "Tiny Ring",
+                "hash": JEWEL_RADIUS_CHANGE,
+                "text": "Medium",
                 "value": 1,
                 "type": "explicit",
-                "id": ring_id,
+                "id": radius_id,
             },
             {
                 "hash": ALLOCATES_NOTABLE,
@@ -393,16 +400,16 @@ def test_convert_value_stats_to_trade_builds_one_stat_per_supported_hash():
             "hash": [ALLOCATES_NOTABLE],
         },
         {
-            "ref": VALUE_TO_REF[JEWEL_RING_RADIUS],
+            "ref": VALUE_TO_REF[JEWEL_RADIUS_CHANGE],
             "dp": None,
-            "better": 0,
+            "better": 1,
             "matchers": [
-                {"string": "Tiny Ring", "value": 1},
-                {"string": "Small Ring", "value": 2},
+                {"string": "Medium", "value": 1},
+                {"string": "Large", "value": 2},
             ],
-            "trade": {"ids": {"explicit": [ring_id]}, "option": True},
-            "id": VALUE_TO_DESCRIPTION_ID[JEWEL_RING_RADIUS],
-            "hash": [JEWEL_RING_RADIUS],
+            "trade": {"ids": {"explicit": [radius_id]}, "option": True},
+            "id": VALUE_TO_DESCRIPTION_ID[JEWEL_RADIUS_CHANGE],
+            "hash": [JEWEL_RADIUS_CHANGE],
         },
     ]
 
@@ -668,6 +675,83 @@ def test_historic_agg_writes_the_trade_site_id_beside_the_german_text_of_each_co
         (ref, [f"explicit.stat_3418580811|{value}"], text)
         for value, (ref, text) in enumerate(GERMAN_HISTORIC_JEWELS, start=21)
     ]
+
+
+def ring_texts(monkeypatch: pytest.MonkeyPatch, texts: dict[int, str]) -> None:
+    """Serves the given advanced texts of the ring sizes as the Japanese export."""
+    FakeGameStore.exports = {
+        JAPANESE: {
+            ADVANCED_MOD_STAT_DESCRIPTIONS: pd.DataFrame(
+                {
+                    "id": [
+                        "local_unique_jewel_alternate_tree_version",
+                        "local_jewel_variable_ring_radius_value",
+                    ],
+                    "matchers": [
+                        [{"string": "Historic", "value": 1}],
+                        [{"string": t, "value": v} for v, t in texts.items()],
+                    ],
+                }
+            )
+        }
+    }
+    monkeypatch.setattr("services.value_converter_service.GameStore", FakeGameStore)
+
+
+def test_a_ring_size_gets_the_text_that_the_game_writes_for_it_in_an_advanced_copy(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    # The two Japanese texts of a size differ in more than the range, and the trade site's order is not the game's
+    ring_texts(
+        monkeypatch,
+        {
+            1: "極小リング内のパッシブにだけ影響する (極小-巨大リング)",
+            2: "小型リング内のパッシブにだけ影響する (極小-巨大リング)",
+        },
+    )
+    rows = named_value_rows(
+        JEWEL_RING_RADIUS,
+        {
+            2: "小型リング内のパッシブにのみ影響する",
+            1: "極小型リング内のパッシブにのみ影響する",
+        },
+    )
+
+    out = ValueConverterService(JAPANESE).convert_value_stats_to_trade(rows)
+
+    assert out["matchers"].tolist() == [
+        [
+            {
+                "string": "極小型リング内のパッシブにのみ影響する",
+                "value": 1,
+                "advanced": "極小リング内のパッシブにだけ影響する (極小-巨大リング)",
+            },
+            {
+                "string": "小型リング内のパッシブにのみ影響する",
+                "value": 2,
+                "advanced": "小型リング内のパッシブにだけ影響する (極小-巨大リング)",
+            },
+        ]
+    ]
+    assert out["trade"].tolist() == [
+        {
+            "ids": {"explicit": [f"explicit.stat_{JEWEL_RING_RADIUS}"]},
+            "option": True,
+        }
+    ]
+
+
+def test_a_ring_size_without_an_advanced_text_keeps_the_text_of_the_trade_site(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    ring_texts(
+        monkeypatch, {1: "極小リング内のパッシブにだけ影響する (極小-巨大リング)"}
+    )
+    rows = named_value_rows(JEWEL_RING_RADIUS, {9: "新リング"})
+
+    out = ValueConverterService(JAPANESE).convert_value_stats_to_trade(rows)
+
+    assert out["matchers"].tolist() == [[{"string": "新リング", "value": 9}]]
 
 
 def test_placeholder_text_returns_the_part_that_the_template_names():

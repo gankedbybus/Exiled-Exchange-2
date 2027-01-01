@@ -1,7 +1,9 @@
-/** The settings of the hotkey that reads the game window. */
+/** The settings of the hotkeys that read the game window. */
 export interface ScreenReadingConfig {
-  /** The hotkey that reads the game window once. */
+  /** The hotkey that reads the game window once, for the prices over it. */
   key: string | null;
+  /** The hotkey that reads the open Currency Exchange once, for a currency flip. */
+  flipKey: string | null;
   /** Whether the note that names the hotkey is left out when the player enters a hideout. */
   hideStashNote: boolean;
   /** Whether the note is left out when the player enters an Expedition logbook. */
@@ -10,8 +12,6 @@ export interface ScreenReadingConfig {
   showButton: boolean;
   /** Whether that button is right of the Ritual tribute and not left of it. */
   buttonOnRight: boolean;
-  /** The hotkey that checks a flip on the Currency Exchange, or null to turn that off. */
-  flipKey: string | null;
 }
 
 /** The settings of version 51, which `addScreenReading` adds. */
@@ -25,11 +25,11 @@ type FirstScreenReading = Omit<
 export function screenReadingDefault(): ScreenReadingConfig {
   return {
     key: "F6",
+    flipKey: "F7",
     hideStashNote: true,
     hideRemnantNote: false,
     showButton: true,
     buttonOnRight: false,
-    flipKey: "F7",
   };
 }
 
@@ -75,6 +75,14 @@ export function addShowButton(config: {
   config.screenReading.showButton ??= true;
 }
 
+/** Adds the hotkey of version 82 for a currency flip, or none to a config that uses F7 for something else. */
+export function addFlipKey(config: {
+  screenReading: Partial<Pick<ScreenReadingConfig, "flipKey">>;
+}): void {
+  const usesDefaultKey = JSON.stringify(config).includes('"F7"');
+  config.screenReading.flipKey ??= usesDefaultKey ? null : "F7";
+}
+
 /** Removes the hotkey that searched every gem of the panel, and its controller buttons, from a config of version 57. */
 export function removeSearchKey(config: {
   screenReading: object;
@@ -82,18 +90,4 @@ export function removeSearchKey(config: {
 }): void {
   Reflect.deleteProperty(config.screenReading, "searchKey");
   Reflect.deleteProperty(config.controller.bindings, "search-rewards");
-}
-
-/**
- * Adds the hotkey of the flip check to a saved config, or none when the config uses F7. It has no version of its own,
- * since Kalandra's next version would have the same number (ADR-0017).
- */
-export function addFlipKey(config: {
-  screenReading?: Partial<Pick<ScreenReadingConfig, "flipKey">>;
-}): void {
-  if (!config.screenReading || config.screenReading.flipKey !== undefined) {
-    return;
-  }
-  const usesDefaultKey = JSON.stringify(config).includes('"F7"');
-  config.screenReading.flipKey = usesDefaultKey ? null : "F7";
 }

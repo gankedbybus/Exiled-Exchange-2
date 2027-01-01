@@ -15,6 +15,7 @@ import {
   createSSRApp,
 } from "vue";
 import { renderToString } from "vue/server-renderer";
+import { SIGNED_OUT } from "@ipc/account";
 import { present } from "@specs/present";
 import { priceCheckWidgetMock, setupTests } from "@specs/vitest.setup";
 import { AppConfig } from "@/web/Config";
@@ -27,12 +28,15 @@ import StashPrices from "@/web/stash-prices/settings-stash-prices.vue";
 import ExpeditionPrices from "@/web/expedition-prices/settings-expedition-prices.vue";
 import RitualPrices from "@/web/stash-prices/settings-ritual-prices.vue";
 import { stashPricesDefault } from "@/web/stash-prices/widget";
+import { FakePriceSharing } from "../price-check/sharing/fake-price-sharing";
+import { signIn } from "../price-check/sharing/fake-trade-site";
 
 type Shared = ComponentPublicInstance & {
   key: string | null;
+  flipKey: string | null;
+  flipButtons: number[];
   showButton: boolean;
   buttonOnRight: boolean;
-  alternativePricing: boolean;
 };
 type Estimate = ComponentPublicInstance & { suggestedPrice: boolean };
 
@@ -70,27 +74,49 @@ async function render<T>(
   return { html: await renderToString(app), model: present(model) };
 }
 
-describe("the Price overlay page", () => {
+describe("the Appraiser Overlay page", () => {
   it("asks for the league and the account name above its settings", async () => {
-    const { html } = await render<Shared>(PriceOverlay, "alternativePricing");
+    const { html } = await render<Shared>(PriceOverlay, "showButton");
 
     expect(html).toMatch(
       /Select your league and enter your account name[\s\S]*Open Price check[\s\S]*Show \/ hide prices/,
     );
   });
 
+  it("has a hotkey for a currency flip under the one of the prices", async () => {
+    const { html } = await render<Shared>(PriceOverlay, "flipKey");
+
+    expect(html).toMatch(/Show \/ hide prices[\s\S]*Currency flip/);
+  });
+
   it("changes the settings that both features share", async () => {
-    const { model } = await render<Shared>(PriceOverlay, "alternativePricing");
+    const { model } = await render<Shared>(PriceOverlay, "showButton");
     model.key = "F4";
+    model.flipKey = "F8";
+    model.flipButtons = [4, 5];
     model.showButton = true;
     model.buttonOnRight = true;
-    model.alternativePricing = true;
 
     expect(AppConfig()).toMatchObject({
-      alternativePricing: true,
-      screenReading: { key: "F4", showButton: true, buttonOnRight: true },
+      screenReading: {
+        key: "F4",
+        flipKey: "F8",
+        showButton: true,
+        buttonOnRight: true,
+      },
+      controller: { bindings: { "read-exchange": [4, 5] } },
     });
   });
+});
+
+it("shows the alternative price checking checked, with no way to change it before the server allows the other", async () => {
+  const { html } = await render<Shared>(PriceOverlay, "showButton");
+  const [option] =
+    /<button[^>]*>(?:(?!<\/button>)[^])*Use alternative/.exec(html) ?? [];
+
+  expect(option).toMatch(/^<button[^>]* disabled/);
+  expect(option).toMatch(/^<button[^>]*opacity-50/);
+  expect(option).toContain("fa-check-square");
 });
 
 describe("the game log that the price overlay needs", () => {
@@ -128,7 +154,10 @@ describe("the game log that the price overlay needs", () => {
       html,
       opened,
       box: present(box),
-      isLocked: /<button[^>]* disabled/.test(html),
+      isLocked:
+        /<button[^>]* disabled[^>]*>(?:(?!<\/button>)[^])*Enable Appraiser Overlay/.test(
+          html,
+        ),
     };
   }
 
@@ -139,7 +168,7 @@ describe("the game log that the price overlay needs", () => {
   it("locks the switch until the button of the box allows it", async () => {
     const { html, box, isLocked } = await page(false, false);
     expect(html).toMatch(
-      /Select your league[\s\S]*Allow reading of Client.txt[\s\S]*Enable price overlay/,
+      /Select your league[\s\S]*Allow reading of Client.txt[\s\S]*Enable Appraiser Overlay/,
     );
     expect(isLocked).toBe(true);
 
@@ -219,7 +248,7 @@ describe("the switch of the price overlay", () => {
       ComponentPublicInstance & { priceOverlay: boolean }
     >(PriceOverlay, "priceOverlay");
     expect(html).toMatch(
-      /Select your league[\s\S]*Enable price overlay[\s\S]*Show \/ hide prices/,
+      /Select your league[\s\S]*Enable Appraiser Overlay[\s\S]*Show \/ hide prices/,
     );
 
     model.priceOverlay = false;
@@ -233,7 +262,7 @@ describe("the switch of the price overlay", () => {
   ])(
     "is needed for the switch of the %s page, which says so",
     async (_, page, label) => {
-      const needed = "Turn on &quot;Enable price overlay&quot;";
+      const needed = "Turn on &quot;Enable Appraiser Overlay&quot;";
       const pageWith = async (priceOverlay: boolean) => {
         setupTests({
           priceOverlay,
@@ -298,7 +327,7 @@ describe("the Ritual prices page", () => {
     const { html, model } = await render<
       ComponentPublicInstance & { enabled: boolean }
     >(RitualPrices, "enabled");
-    expect(html).toContain("Enable Ritual prices (Windows)");
+    expect(html).toContain("Enable Ritual prices");
 
     model.enabled = true;
     expect(AppConfig().ritualPrices).toBe(true);
@@ -307,9 +336,9 @@ describe("the Ritual prices page", () => {
 
 it.each([
   [
-    "Price overlay",
+    "Appraiser Overlay",
     PriceOverlay,
-    "alternativePricing",
+    "showButton",
     /Use alternative/,
     "Prices only the stash items you click",
   ],
@@ -336,9 +365,9 @@ it.each([
     "Estimated value",
     EstimatedValue,
     "suggestedPrice",
-    "Required for the price",
+    "Required for the Appraiser",
   ],
-  ["Price overlay", PriceOverlay, "alternativePricing", "Show / hide prices"],
+  ["Appraiser Overlay", PriceOverlay, "showButton", "Show / hide prices"],
 ])(
   "warns about the estimated value on the %s page, and links the issue form with the version",
   async (_, page, field, above) => {
@@ -370,12 +399,25 @@ describe("the Estimated value page", () => {
       "suggestedPrice",
       { enabled: true },
     );
-    expect(html).toContain("Required for the price overlay.");
+    expect(html).toContain("Required for the Appraiser Overlay.");
 
     model.suggestedPrice = false;
     expect(AppConfig()).toMatchObject({
       priceOverlay: false,
       widgets: [{ suggestedPrice: false }, { enabled: true }],
     });
+  });
+
+  it("asks the website for the sharing of a user who is signed in", async () => {
+    const main = new FakePriceSharing();
+    vi.stubGlobal("window", { fetch: main.fetch });
+    signIn();
+    const { html } = await render<Estimate>(EstimatedValue, "suggestedPrice");
+    Host.account.value = SIGNED_OUT;
+
+    expect(html).toMatch(
+      /<button[^]*Share price checks to improve[^]*Show example/,
+    );
+    expect(main.asked).toEqual(["GET /price-sharing?language=en"]);
   });
 });

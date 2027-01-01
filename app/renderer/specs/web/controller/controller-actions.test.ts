@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick, reactive } from "vue";
+import type { PadState } from "@ipc/hotkeys";
 import type { IpcEvent } from "@ipc/types";
 import { setupTests } from "@specs/vitest.setup";
 import { hotkeyConfig } from "@specs/web/hotkey-config";
@@ -12,6 +13,7 @@ let events: string[];
 let page: FakePage;
 let config: Config;
 let hold: ReturnType<typeof connectControllers>;
+let sendState: (state: { pads: PadState[] }) => void;
 
 /** Starts the reading with these bindings, and lets it read a controller without a button down. */
 async function start(
@@ -34,6 +36,12 @@ async function start(
   };
   vi.mocked(Host.sendEvent).mockImplementation(note);
   Host.selfDispatch = vi.fn(note);
+  vi.mocked(Host.onEvent).mockImplementation((name, listener) => {
+    if (name === "MAIN->OVERLAY::controller-state") {
+      sendState = listener as typeof sendState;
+    }
+    return new AbortController();
+  });
   const { startControllerActions } = await import(
     "@/web/controller/controller-actions"
   );
@@ -73,6 +81,20 @@ describe("startControllerActions", () => {
     expect(await reading(10)).toEqual(["press 10"]);
     expect(await reading()).toEqual([]);
     expect(await reading(4, 5)).toEqual(["press 4+5"]);
+  });
+
+  it("tells main once of a press that main reads for the page and the page then reads too", async () => {
+    await start({ enabled: true, bindings: { overlay: [10, 11] } });
+    const readByMain = (...buttons: number[]) => {
+      sendState({ pads: [{ buttons, isStickMoved: false }] });
+    };
+
+    readByMain(10, 11);
+    expect(await reading()).toEqual(["press 10+11"]);
+    expect(await reading(10, 11)).toEqual([]);
+    readByMain();
+    expect(await reading(10, 11)).toEqual([]);
+    expect(await reading()).toEqual([]);
   });
 
   it("closes the prices with the button of the hotkey while the controller uses them", async () => {
@@ -118,6 +140,57 @@ describe("startControllerActions", () => {
     expect(await reading(10)).toEqual([]);
     expect(await reading()).toEqual([]);
     expect(await reading(10)).toEqual(["press 10"]);
+  });
+});
+
+describe("the back button while the game has the focus", () => {
+  const CLOSE = "MAIN->OVERLAY::close-reading";
+  const BACK = 1;
+  const startWith = async (buttons: number[]) => {
+    await start(
+      { enabled: true, bindings: { "read-screen": buttons } },
+      { ritualPrices: true },
+    );
+  };
+
+  it("hides the prices once, and starts no action", async () => {
+    await startWith([10]);
+
+    expect(await reading(BACK)).toEqual([CLOSE]);
+    expect(await reading(BACK)).toEqual([]);
+    expect(await reading()).toEqual([]);
+  });
+
+  it("hides them with an Xbox controller, which main reads", async () => {
+    await startWith([10]);
+
+    sendState({ pads: [{ buttons: [BACK], isStickMoved: false }] });
+    expect(await reading()).toEqual([CLOSE]);
+  });
+
+  it("leaves them while the overlay has the focus or gets it back after a copy", async () => {
+    await startWith([10]);
+    const { startCopy } = await import("@/web/controller/prices-use");
+    page.isFocused = true;
+    expect(await reading(BACK)).not.toContain(CLOSE);
+    page.isFocused = false;
+    await reading();
+
+    startCopy(null);
+    expect(await reading(BACK)).toEqual([]);
+  });
+
+  it("leaves them for a hotkey with this button and another, or with this button alone", async () => {
+    await startWith([BACK, 7]);
+    await reading(BACK, 7);
+    expect(await reading()).toEqual([]);
+    expect(await reading(BACK)).toEqual([]);
+    expect(await reading()).toEqual([CLOSE]);
+
+    config.controller.bindings["read-screen"] = [BACK];
+    await nextTick();
+    await reading();
+    expect(await reading(BACK)).not.toContain(CLOSE);
   });
 });
 

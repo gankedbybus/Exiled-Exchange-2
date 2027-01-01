@@ -57,7 +57,6 @@ describe("the settings that pushHostConfig() sends to main", () => {
     config.overlayKey = "Alt + Space";
     config.restoreClipboard = true;
     config.clientLog = "D:\\PoE2\\logs\\Client.txt";
-    config.gameConfig = "D:\\Documents\\poe2_production_Config.ini";
     config.stashScroll = false;
     config.logKeys = true;
     config.windowTitle = "Path of Exile 2 (window)";
@@ -69,6 +68,8 @@ describe("the settings that pushHostConfig() sends to main", () => {
     config.logItems = true;
     widgetOf<PriceCheckWidget>(config, "price-check").initialDelay = 120;
     widgetOf<PriceCheckWidget>(config, "price-check").expeditionPrices = true;
+    widgetOf<PriceCheckWidget>(config, "price-check").browserLink = false;
+    widgetOf<PriceCheckWidget>(config, "price-check").builtinBrowser = true;
     widgetOf<LibraryWidget>(config, "library").libraryOutputPath =
       "D:\\Library";
 
@@ -79,7 +80,6 @@ describe("the settings that pushHostConfig() sends to main", () => {
       controllerActions: [],
       restoreClipboard: true,
       clientLog: "D:\\PoE2\\logs\\Client.txt",
-      gameConfig: "D:\\Documents\\poe2_production_Config.ini",
       stashScroll: false,
       overlayKey: "Alt + Space",
       logKeys: true,
@@ -92,43 +92,65 @@ describe("the settings that pushHostConfig() sends to main", () => {
       hideOverlayOnBlur: true,
       stashCapture: false,
       expeditionPrices: true,
+      currencyFlip: true,
       language: "de",
+      browserLink: false,
+      builtinBrowser: true,
     } satisfies HostConfig);
+  });
+
+  it("sends no setting of the built-in browser from a page that got no config.json, since off deletes its data", () => {
+    const config = actual.defaultConfig();
+    expect(pushedHostConfig(config).builtinBrowser).toBe(false);
+
+    const problem = { file: "config.json", message: "EBUSY", backup: "" };
+    Host.configProblem.value = { reason: "unreadable", ...problem };
+    expect(pushedHostConfig(config).builtinBrowser).toBeNull();
+    Host.configProblem.value = { reason: "no-config", ...problem };
+    expect(pushedHostConfig(config).builtinBrowser).toBe(false);
+    Host.configProblem.value = null;
   });
 
   it("sends no Expedition prices while the price overlay is off", () => {
     const config = actual.defaultConfig();
     widgetOf<PriceCheckWidget>(config, "price-check").expeditionPrices = true;
-    config.screenReading.flipKey = null;
 
     expect(pushedHostConfig(config).expeditionPrices).toBe(false);
   });
 
-  it("lets main read the game window for the flip check alone", () => {
-    const config = actual.defaultConfig();
-    config.screenReading.flipKey = "F7";
+  it.each([
+    { priceOverlay: true, flipKey: "F7", buttons: [], currencyFlip: true },
+    { priceOverlay: true, flipKey: null, buttons: [], currencyFlip: false },
+    { priceOverlay: true, flipKey: null, buttons: [4], currencyFlip: true },
+    { priceOverlay: false, flipKey: "F7", buttons: [4], currencyFlip: false },
+  ])(
+    "sends currencyFlip $currencyFlip with the price overlay on: $priceOverlay, the hotkey $flipKey and the buttons $buttons",
+    ({ priceOverlay, flipKey, buttons, currencyFlip }) => {
+      const config = actual.defaultConfig();
+      config.priceOverlay = priceOverlay;
+      config.screenReading.flipKey = flipKey;
+      config.controller = {
+        enabled: true,
+        bindings: { "read-exchange": buttons },
+      };
 
-    expect(pushedHostConfig(config).expeditionPrices).toBe(true);
-  });
+      expect(pushedHostConfig(config)).toMatchObject({
+        currencyFlip,
+        stashCapture: false,
+        expeditionPrices: false,
+      });
+    },
+  );
 
   it.each([
-    { enabled: false, captureEnabled: true, stashCapture: false },
-    { enabled: true, captureEnabled: false, stashCapture: false },
-    { enabled: true, captureEnabled: true, stashCapture: true },
-    {
-      enabled: false,
-      captureEnabled: false,
-      ritualPrices: true,
-      stashCapture: true,
-    },
+    { enabled: false, ritualPrices: false, stashCapture: false },
+    { enabled: true, ritualPrices: false, stashCapture: true },
+    { enabled: false, ritualPrices: true, stashCapture: true },
   ])(
-    "sends stashCapture $stashCapture when stash prices is on: $enabled, its capture: $captureEnabled, the Ritual prices: $ritualPrices",
-    ({ enabled, captureEnabled, stashCapture, ritualPrices = false }) => {
+    "sends stashCapture $stashCapture when stash prices is on: $enabled, the Ritual prices: $ritualPrices",
+    ({ enabled, stashCapture, ritualPrices }) => {
       const config = actual.defaultConfig();
-      Object.assign(widgetOf<StashPricesWidget>(config, "stash-prices"), {
-        enabled,
-        captureEnabled,
-      });
+      widgetOf<StashPricesWidget>(config, "stash-prices").enabled = enabled;
 
       config.ritualPrices = ritualPrices;
       config.priceOverlay = true;

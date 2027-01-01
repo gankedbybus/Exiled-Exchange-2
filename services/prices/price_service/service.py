@@ -6,11 +6,14 @@ import time
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import NamedTuple
 
 from .files import write_atomic
 from .history import PriceHistory
-from .ninja import NinjaClient, NinjaError, StopCycleError
+from .icons import ItemIcons, overview_icons
+from .ninja import LeagueSize, NinjaClient, NinjaError, StopCycleError
 from .transform import (
+    ICONS_FILE,
     INDEX_FILE,
     Category,
     Json,
@@ -23,12 +26,21 @@ from .transform import (
 )
 
 CORE_CATEGORY = "Currency"
+# About ten times the items of a league on 2026-12-23
+MAX_ICONS = 10_000
 
 log = logging.getLogger(__name__)
 
 
 class FileNameTakenError(ValueError):
     """Two league ids in one cycle give the same file name."""
+
+
+class LeagueFile(NamedTuple):
+    """One league's price file, and the image URL of each of its items by details id, or None without one."""
+
+    text: str
+    icons: dict[str, str | None]
 
 
 def claim_file_name(league: str, claimed: dict[str, str]) -> str:
@@ -41,12 +53,16 @@ def claim_file_name(league: str, claimed: dict[str, str]) -> str:
     return name
 
 
-def build_league(client: NinjaClient, categories: list[Category], league: str) -> str:
-    """Returns one league's price file, with the exchange rates from its Currency overview."""
+def build_league(
+    client: NinjaClient, categories: list[Category], league: str, item_icons: ItemIcons | None = None
+) -> LeagueFile:
+    """Returns one league's price file, with the exchange rates from its Currency overview, and its icons."""
     core: Json | None = None
+    icons: dict[str, str | None] = {}
     overviews: list[tuple[str, list[Json]]] = []
+    size = LeagueSize()
     for category in categories:
-        response = client.overview(league, category)
+        response = client.overview(league, category, size)
         if category.exchange and category.type == CORE_CATEGORY:
             core = exchange_core(response)
         try:
@@ -54,31 +70,42 @@ def build_league(client: NinjaClient, categories: list[Category], league: str) -
         except SnapshotError as error:
             msg = f"{category.type}: {error}"
             raise SnapshotError(msg) from error
+        # Every league has currency prices, so an answer without one would replace a good file with an empty one
+        if category.type == CORE_CATEGORY and not lines:
+            msg = f"{category.type}: the overview has no line with a price"
+            raise SnapshotError(msg)
         overviews.append((category.type, lines))
+        icons.update(overview_icons(response, category.namespace, item_icons or {}))
     if core is None:
         msg = f"no {CORE_CATEGORY} category to take exchange rates from"
         raise SnapshotError(msg)
-    return price_file(core, overviews)
+    # Shows in the log how close a league is to MAX_LEAGUE_BYTES
+    log.info("league %r: its answers have %d bytes", league, size.total)
+    return LeagueFile(price_file(core, overviews), icons)
 
 
-def run_cycle(
+def run_cycle(  # noqa: PLR0913 the last three are optional, and main() names each one it sets
     client: NinjaClient,
     categories: list[Category],
     output: Path,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
     history: PriceHistory | None = None,
+    *,
+    item_icons: ItemIcons | None = None,
 ) -> Json:
-    """Writes a price file per league, its history copy and an index.json; a failed league keeps its old file.
+    """Writes a price file per league, its history copy, index.json and icons.json; a failed league keeps its old file.
 
     When two leagues give the same file name, the first in poe.ninja's list keeps it and the other is skipped.
     """
     written: list[Json] = []
     failed: list[str] = []
     claimed: dict[str, str] = {}
+    icons: dict[str, str | None] = {}
     for league in client.leagues():
         try:
             name = claim_file_name(league, claimed)
-            data = build_league(client, categories, league).encode()
+            built = build_league(client, categories, league, item_icons)
+            data = built.text.encode()
             write_atomic(output, name, data)
         # ValueError includes SnapshotError and FileNameTakenError. A value that the conversion to divines makes too
         # large for a float raises OverflowError, an ArithmeticError, or makes price_file raise ValueError
@@ -87,10 +114,22 @@ def run_cycle(
             failed.append(league)
             continue
         written.append({"id": league, "file": name})
+        # A league can name an image that another one lacks
+        if len(icons) < MAX_ICONS:
+            icons.update({item: image or icons.get(item) for item, image in built.icons.items()})
+        else:
+            log.warning("no images from league %r: the leagues before it have %d items", league, len(icons))
         if history is not None:
             history.keep(name, data, now())
+        # Without this, they stay in memory while the next league is built
+        del built, data
     index: Json = {"generatedAt": now().isoformat(timespec="seconds"), "leagues": written, "failed": failed}
     write_atomic(output, INDEX_FILE, json.dumps(index, ensure_ascii=False, indent=2).encode())
+    # Written last, since the app and the health check do not need it. A cycle that wrote no league has no icons
+    if icons:
+        images = {item: image for item, image in icons.items() if image is not None}
+        write_atomic(output, ICONS_FILE, json.dumps(images, indent=0, sort_keys=True).encode())
+        log.info("wrote the images of %d items, %d have none", len(images), len(icons) - len(images))
     log.info("wrote %d leagues, %d failed", len(written), len(failed))
     return index
 

@@ -26,8 +26,8 @@ export interface ItemFilters {
   socketNumber?: FilterNumeric;
   augmentSockets?: FilterNumeric;
   corrupted?: {
-    value: boolean;
-    exact?: boolean;
+    /** `any` searches corrupted and uncorrupted items. */
+    value: boolean | "any";
   };
   fractured?: {
     value: boolean;
@@ -117,6 +117,8 @@ export interface StatFilter {
   roll?: StatFilterRoll;
   option?: {
     value: number; // The filter UI changes it
+    /** The numbers to search as the stat's value, in place of an id that ends in the option. */
+    searchedValues?: number[];
   };
   hidden?: string;
   disabled: boolean; // The filter UI changes it

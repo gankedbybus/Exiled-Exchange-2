@@ -17,7 +17,7 @@ a check that waits for the maintainer is a task in [docs/dev/host/](../host/inde
   Kalandra, move `%APPDATA%\kalandra\apt-data\config.json` aside and start it again. Put the file back afterwards.
 - **The language** in Settings, General, Language matches the game's language, since the parser reads item text in the
   app's language.
-- **The rights** of both programs match. When the game runs as administrator, start Kalandra as administrator too.
+- **The rights:** neither program runs as administrator ([why](../modules/stash-detection.md#the-rights-of-the-two-programs-appmainsrcwindowingadministratorts)).
 
 ## Where the logs are
 
@@ -46,12 +46,14 @@ a check that waits for the maintainer is a task in [docs/dev/host/](../host/inde
   - `Kalandra cannot start` is not sent: the page shows it before it connects to main.
 - **The config folder** opens from the tray item Open config folder.
 
-Four lines from `app/main/src/shortcuts/` apply to every key below:
+Six lines from `app/main/src/shortcuts/` apply to every key below:
 
 - `error [Shortcuts] Failed to register a shortcut "<key>". It is already registered by another application.`
+- `error [Shortcuts] Cannot register the hotkey "<key>": <message>`, when Electron throws for it.
 - `error [Shortcuts] Hotkey "<key>" reserved by the game will not be registered.`
 - `error [Shortcuts] It is not possible to use the same hotkey "<key>" for multiple actions.`
 - `error [Shortcuts] Hotkey "<key>" has an unknown key name and will not be registered.`
+- `error [Shortcuts] Hotkey "<key>" has only modifier keys and will not be registered.`
 
 ## 1. The overlay attaches to the game
 
@@ -59,7 +61,7 @@ Four lines from `app/main/src/shortcuts/` apply to every key below:
 - **See:** a banner with `Kalandra` and `Is ready and running in background` for 2.5 seconds
   (`app/renderer/src/web/overlay/LoadingAnimation.vue`). It shows when "Show a notification when the
   Overlay detects a PoE window" in Settings, General is ticked, as it is by default. When main
-  could not read `config.json` at start, or moved it aside because it was not JSON, the banner also names the file and the reason for 20
+  could not read `config.json` at start, or moved it aside because it was no config, the banner also names the file and the reason for 20
   seconds, even with that setting off.
 - **Logs:** when the game runs as administrator and Kalandra does not, main logs
   `error [Overlay] PoE2 is running with administrator rights` and shows a dialog titled
@@ -92,24 +94,19 @@ Four lines from `app/main/src/shortcuts/` apply to every key below:
     Settings, General is ticked or not: `electron-overlay-window` hides the window while neither
     the game nor the overlay has the focus. Ticked, main also hides the window while the game has
     the focus and no widget is shown (`syncWindowVisibility` in
-    `app/main/src/windowing/OverlayWindow.ts`). Unticked, the default, the window stays open over
-    the game and draws nothing. Neither change is animated, and clicks pass the hidden overlay.
+    `app/main/src/windowing/OverlayWindow.ts`), also after a price check that you clicked in and closed: `Alt + Tab`
+    then does not list Kalandra. Unticked, the default, the window stays open over the game and draws nothing. Neither change is animated, and clicks pass the hidden overlay.
   - With Record all key presses ticked, type in another program, such as a text editor, and in the
     overlay's Item search: Settings, Debug shows no `Keydown` line for those keys. Keys pressed in
     the game do show.
 - **Logs:** `debug [Shortcuts] Action type: toggle-overlay` with key recording on. The overlay key
   is required, and main keeps it even when another action uses the same key.
 
-## 3. Clipboard capture with the Advanced Descriptions key
+## 3. Clipboard capture with the advanced descriptions
 
-Every key that reads an item makes main press Ctrl, the game's show advanced item descriptions key
-and C, so the game copies the item with its advanced descriptions. Main reads that key from
-`show_advanced_item_descriptions` under `[ACTION_KEYS]` in
-`Documents\My Games\Path of Exile 2\poe2_production_Config.ini` ("PoE config file" in Settings,
-General, sets another path), and uses Alt when the file does not set it
-(`app/main/src/host-files/GameConfig.ts`). With the game's defaults the copy keys are Ctrl + Alt + C.
+Every key that reads an item makes main press Ctrl + C, and the game copies the item with its advanced descriptions.
 
-- **Press:** with the cursor on an item, press Ctrl + Alt + C yourself and paste into a text
+- **Press:** with the cursor on an item, press Ctrl + C yourself and paste into a text
   editor. Then press Ctrl + D on the same item.
 - **See:** the pasted text starts with `Item Class: `, and each modifier has a line above it such
   as `{ Prefix Modifier "Crackling" (Tier: 7) — Damage, Elemental, Lightning, Attack }` (this line
@@ -120,12 +117,8 @@ General, sets another path), and uses Alt when the file does not set it
 - **Logs:**
   - `warn [ClipboardPoller] No item text found.` when no item text reaches the clipboard within
     about half a second (`POLL_LIMIT` in `app/main/src/shortcuts/HostClipboard.ts`). Another program
-    uses Ctrl + Alt + C, or the game did not copy: the user page
+    uses Ctrl + C, or the game did not copy: the user page
     [Nothing happens](../../nothing-happens.md) lists the usual causes.
-  - `error [GameConfig] Failed to find game configuration file in the default location.`,
-    `error [GameConfig] Failed to read game configuration file: <reason>`,
-    `error [GameConfig] Failed to read key: <value>.` or
-    `error [GameConfig] Failed to read modifier key: <value>.` when main cannot read the key.
 - **Setting:** main starts reading the clipboard 48 ms after the copy, "Initial clipboard check
   delay(after copy-item keybind is pressed)" in Settings, Price check.
 
@@ -140,7 +133,8 @@ General, sets another path), and uses Alt when the file does not set it
   league id becomes that file name is in [price-service.md](../modules/price-service.md#the-files).
   The file's categories are in `app/renderer/public/data/namespaceMap.json`. With "Show an estimated
   value (experimental)" on in Settings, Price check, as it is by default, a normal, magic or
-  rare item searches at once, a rare with its valuable stats such as crit ticked, and the
+  rare item searches at once, a rare with its valuable stats such as crit ticked, a magic one
+  with **Magic** on and on its **Base item** tab if it has one, such stats ticked there too, and the
   line "Estimated value:" over the listings shows a price, a range and a reliability, or "too few
   listings" ([suggested-price.md](../../suggested-price.md)). Keep Ctrl held and move
   the cursor into the window: it takes focus, and Ctrl can be released. Release Ctrl and move the
@@ -173,6 +167,8 @@ General, sets another path), and uses Alt when the file does not set it
 - **Keys main presses:** the keys for a command with and without `@last` are listed under
   `text-box.ts` in [main.md](../modules/main.md#public-contract). Main drops a second command
   pressed within 120 ms of the first.
+- **On Linux**, through Proton, press F5 ten times, also with the inventory and the passive tree open: each sends `/hideout`, and the
+  chat is closed in the hideout. Press F5 and switch to a text editor at once: nothing is typed there.
 - **Restore clipboard:** with it ticked, copy a word in another program and press F5, once in an
   area and once during a loading screen. The chat never shows the word, and a paste in another
   program afterwards gives `/hideout`.
@@ -222,24 +218,31 @@ General, sets another path), and uses Alt when the file does not set it
 
 ## 8. Stash prices
 
-- **Setting:** **Account name** on the Price check page, **Enable price overlay** and **Enable stash prices** on their pages, and **Allow reading of
-  Client.txt file** on the General page. On the Price overlay page, a key in **Show / hide prices**, and
-  on the Stash prices page **Detect tab automatically (Windows)**. Save. A public premium stash tab named `kalandra` holds items
+- **Setting:** **Account name** on the Price check page, **Enable Appraiser Overlay** and **Enable stash prices** on their pages, and **Allow reading of
+  Client.txt file** on the General page. On the Appraiser Overlay page, a key in **Show / hide prices**. Save. A stash tab holds items
   without a price ([stash-prices.md](../../stash-prices.md)).
+- **The appraiser:** with **Use alternative Stash / Expedition price checking** off, the items of the public tab have marks on the hotkey without a click, and the
+  gems of a Remnant are searched ([how to try it without the server](../modules/appraiser.md#try-it-without-the-servers-file)).
 - **In a Ritual:** with only **Enable Ritual prices** on, each item gets one box ([ritual-prices.md](../../ritual-prices.md)).
-- **Press and see:** the steps of [host task 021](../host/tasks/021-stash-detection.md#steps): the note, reading the tab,
-  pricing, the hotkey, the marks and the bar, clicks on a mark, the window shown over the active game, and the grid
-  alignment view. Read the widget with the overlay key: it shows only while the overlay is active.
+- **Press and see:** the steps of [host task 021](../host/tasks/021-stash-detection.md#steps): the note, the pricing mode,
+  the hotkey, the marks and the bar, clicks on a mark, the window shown over the active game, and the grid
+  alignment view.
 - **Logs:** `info [GameCapture] Captures the window "<title>"` once, or the `warn [GameCapture] Denied a capture` line and
-  `warn [renderer] Cannot read the game window: <message>`. A failed check of the tab or pricing search writes
-  `warn [renderer] [stash-prices] The stash tab check failed: <message>` or
-  `warn [renderer] [stash-prices] Pricing a listing failed: <message>`, once for each new message.
+  `warn [renderer] Cannot read the game window: <message>`. A failed search writes
+  `warn [renderer] Pricing a stash item failed: <message>`, once for each new message.
 
 ## 9. Expedition prices
 
-- **Setting:** **Enable price overlay**, and **Enable Expedition prices (Windows)** on the Expedition prices page. Save.
-- **Press and see:** the steps of [host task 022](../host/tasks/022-expedition-prices.md#steps). Then `F7` on the Currency Exchange ([currency-flip.md](../modules/currency-flip.md)).
-- **Logs:** `warn [renderer] Cannot read the game window: <message>`, and `error [TextReader]` lines.
+- **Setting:** **Enable Appraiser Overlay**, and **Enable Expedition prices (Windows)** on the Expedition prices page. Save.
+- **Press and see:** the steps of [host task 022](../host/tasks/022-expedition-prices.md#steps).
+- **Logs:** `warn [renderer] Cannot read the game window: <message>`, and `error [TextReader]` lines. As administrator,
+  `warn [GameCapture] Kalandra runs as administrator` comes at the start.
+
+## 10. Currency flip
+
+- **Setting:** **Enable Appraiser Overlay**, and a key in **Currency flip** (F7) on the Appraiser Overlay page. Save.
+- **Press and see:** the steps of [host task 025](../host/tasks/025-currency-flip.md#steps), at the open Currency Exchange.
+- **Logs:** those of [section 9](#9-expedition-prices).
 
 ## After the check
 

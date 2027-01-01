@@ -10,6 +10,7 @@ import {
   upgradeConfig,
 } from "@/web/Config";
 import { addMissingWidgets } from "@/web/missing-widgets";
+import { repairConfig } from "@/web/readable-config";
 import { settingsDraft } from "./draft";
 import { findWidget } from "./utils";
 
@@ -18,18 +19,6 @@ const SHARED_VERSION = 35;
 
 /** The Expedition widget of a changed copy of Exiled Exchange 2, which the Expedition prices replace. */
 const OLD_EXPEDITION_WIDGET = "expedition-check";
-
-const LANGUAGES: ReadonlySet<string> = new Set<Config["language"]>([
-  "en",
-  "ru",
-  "cmn-Hant",
-  "ko",
-  "ja",
-  "de",
-  "es",
-  "pt",
-  "fr",
-]);
 
 /** Returns the settings of Exiled Exchange 2 as a config of this version. `settingsId` is the id of the open Settings window. */
 export function convertSettings(contents: string, settingsId: number): Config {
@@ -41,10 +30,8 @@ export function convertSettings(contents: string, settingsId: number): Config {
     throw new Error("the file has no config version or no widgets");
   }
   config.configVersion = Math.min(config.configVersion, SHARED_VERSION);
-  // Exiled Exchange 2 also has Thai
-  if (config.language !== undefined && !LANGUAGES.has(config.language)) {
-    config.language = "en";
-  }
+  // Exiled Exchange 2 also has Thai, which becomes English
+  repairConfig(config, defaultConfig());
   config.widgets = config.widgets.filter(
     (widget) => widget.wmType !== OLD_EXPEDITION_WIDGET,
   );
@@ -83,9 +70,16 @@ export function useSettingsImport() {
     try {
       const contents = await Host.importSettings();
       const settingsId = findWidget("settings", AppConfig())?.wmId ?? 0;
-      const { autoSaveSettings } = AppConfig();
+      // Exiled Exchange 2 has none of these
+      const { autoSaveSettings, theme, fontFamily } = AppConfig();
       const imported = convertSettings(contents, settingsId);
-      settingsDraft.replace({ ...imported, autoSaveSettings });
+      settingsDraft.replace({
+        ...imported,
+        autoSaveSettings,
+        theme,
+        fontFamily,
+        setupShown: true,
+      });
       state.value = "loaded";
     } catch (error) {
       logFailure(error);

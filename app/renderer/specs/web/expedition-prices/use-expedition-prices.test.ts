@@ -25,6 +25,7 @@ const PRICES: Record<string, number> = {
   "Atalui's Bloodletting": 0.8,
   "Chaos Orb": 0.04,
   "Exalted Orb": 0.004,
+  "Zarokh's Reliquary Key: Blessed Bonds": 3,
 };
 const LINES = [
   "1x Warding Rune of Hollowing",
@@ -52,10 +53,10 @@ vi.mock("@/web/expedition-prices/read-text", () => ({
   }),
 }));
 
-const mode = { onClick: false };
 const trade = vi.hoisted(() => ({
   searched: [] as string[],
-  budgetReached: false,
+  askedBy: [] as Array<string | undefined>,
+  isOverBudget: false,
   answer: (() => {}) as (status: "priced" | "too-few" | "error") => void,
 }));
 
@@ -63,9 +64,10 @@ const trade = vi.hoisted(() => ({
 function fakeGemPricer() {
   return createGemPricer({
     leagueId: () => "Standard",
-    pause: () => (trade.budgetReached ? "budget-reached" : null),
-    search: async ({ name, level, exactLevel }) => {
+    pause: () => (trade.isOverBudget ? "budget-reached" : null),
+    search: async ({ name, level, exactLevel, askedBy }) => {
       const exact = exactLevel ? " exact" : "";
+      trade.askedBy.push(askedBy);
       trade.searched.push(`${name} ${level ?? "any"}${exact}`);
       return await new Promise((resolve, reject) => {
         trade.answer = (status) => {
@@ -93,6 +95,11 @@ vi.mock("@/web/expedition-prices/use-gem-pricer", () => ({
   useGemPricer: () => gemPricer,
 }));
 
+const appraiser = vi.hoisted(() => ({ isRunning: false }));
+vi.mock("@/web/appraiser/gems", () => ({
+  areGemsRunning: () => appraiser.isRunning,
+}));
+
 const GEM_LINES = [
   "Skill Level 20: Frostflame Nova",
   "Skill: Repulsion",
@@ -106,7 +113,6 @@ const page = { lines: LINES };
 /** Returns the app's prices, in a window of the captures' size. */
 async function start() {
   setupTests({
-    alternativePricing: mode.onClick,
     widgets: [priceCheckWidgetMock({ expeditionPrices: true })],
   });
   makeConfigReactive();
@@ -120,6 +126,11 @@ async function start() {
   const prices = useExpeditionPrices();
   return {
     ...prices,
+    /** Clicks a row. */
+    searchRow: (row: number) => {
+      prices.searchRow(row, "click");
+    },
+    askForRow: prices.searchRow,
     /** Reads one picture of the game. */
     show: async (image: PixelImage) => {
       const isPanel = await prices.read(fakeFrame(image));
@@ -147,8 +158,9 @@ beforeEach(() => {
   prices.queued = 0;
   page.lines = LINES;
   trade.searched = [];
-  trade.budgetReached = false;
-  mode.onClick = false;
+  trade.askedBy = [];
+  trade.isOverBudget = false;
+  appraiser.isRunning = false;
   gemPricer = fakeGemPricer();
 });
 
@@ -158,6 +170,19 @@ afterEach(() => {
 });
 
 describe("useExpeditionPrices", () => {
+  it("says when the search budget holds a gem", async () => {
+    page.lines = GEM_LINES;
+    trade.isOverBudget = true;
+    const { rows, show, searchRow } = await start();
+    await show(openPanel());
+    searchRow(0);
+    expect(rows.value[0].search).toBe("budget-reached");
+
+    trade.isOverBudget = false;
+    await vi.advanceTimersByTimeAsync(PACE_MS);
+    expect(rows.value[0].search).toBe("searching");
+  });
+
   it("prices each row of the panel and marks the one worth most", async () => {
     const { rows, show } = await start();
     expect(rows.value).toEqual([]);
@@ -211,52 +236,11 @@ describe("useExpeditionPrices", () => {
     expect(rows.value.map(({ price }) => price)).toEqual(Array(5).fill(null));
   });
 
-  it("prices the other rows at once while a trade search prices each gem without a price", async () => {
-    page.lines = GEM_LINES;
-    const { rows, show } = await start();
-    await show(openPanel());
-    const shown = () =>
-      rows.value.map(({ price, search, best }) => [price, search, best]);
-
-    expect(shown()).toEqual([
-      [null, "searching", false],
-      [null, "queued", false],
-      ["2 div", null, true],
-      [null, null, false],
-      ["20 c", null, false],
-    ]);
-
-    trade.answer("priced");
-    await vi.advanceTimersByTimeAsync(PACE_MS);
-    expect(shown().slice(0, 3)).toEqual([
-      ["3 div", null, true],
-      [null, "searching", false],
-      ["2 div", null, false],
-    ]);
-    trade.answer("too-few");
-    await vi.advanceTimersByTimeAsync(PACE_MS);
-    expect(shown()[1]).toEqual([null, "too-few", false]);
-    expect(trade.searched).toEqual(["Frostflame Nova 20", "Repulsion any"]);
-  });
-
-  it("says when the search budget holds the gems, and shows no price after an error", async () => {
-    page.lines = GEM_LINES;
-    trade.budgetReached = true;
-    const { rows, show } = await start();
-    await show(openPanel());
-    expect(rows.value[0]).toMatchObject({ search: "budget-reached" });
-
-    trade.budgetReached = false;
-    await vi.advanceTimersByTimeAsync(PACE_MS);
-    trade.answer("error");
-    await vi.advanceTimersByTimeAsync(0);
-    expect(rows.value[0]).toMatchObject({ price: null, search: null });
-  });
-
   it("searches no waiting gem of a list that the key press hid", async () => {
     page.lines = GEM_LINES;
-    const { show } = await start();
+    const { show, searchRow } = await start();
     await show(openPanel());
+    for (const row of [0, 1]) searchRow(row);
     await show(openPanel());
     trade.answer("priced");
     await vi.advanceTimersByTimeAsync(5 * PACE_MS);
@@ -264,8 +248,7 @@ describe("useExpeditionPrices", () => {
     expect(trade.searched).toHaveLength(1);
   });
 
-  it("with buttons, searches a gem only when it is asked for, and prices the other rows at once", async () => {
-    mode.onClick = true;
+  it("searches a gem only when it is asked for, and prices the other rows at once", async () => {
     page.lines = GEM_LINES;
     const { rows, show, searchRow } = await start();
     await show(openPanel());
@@ -299,39 +282,28 @@ describe("useExpeditionPrices", () => {
     expect(trade.searched).toEqual(["Repulsion any"]);
   });
 
-  it("with buttons, searches the gems itself when the setting goes off", async () => {
-    mode.onClick = true;
+  it("drops the gems that wait when the setting for exact levels changes, and searches with the new one", async () => {
     page.lines = GEM_LINES;
-    const { show } = await start();
+    const { rows, show, searchRow } = await start();
     await show(openPanel());
-    expect(trade.searched).toEqual([]);
-
-    AppConfig().alternativePricing = false;
+    for (const row of [0, 1]) searchRow(row);
     await vi.advanceTimersByTimeAsync(0);
-    expect(trade.searched).toEqual(["Frostflame Nova 20"]);
-  });
-
-  it("searches the gems again when the setting for exact levels changes, and none with the old one", async () => {
-    page.lines = GEM_LINES;
-    const { rows, show } = await start();
-    await show(openPanel());
     AppConfig().exactGemLevels = true;
     await vi.advanceTimersByTimeAsync(0);
     trade.answer("priced");
-    await vi.advanceTimersByTimeAsync(PACE_MS);
-    trade.answer("priced");
-    await vi.advanceTimersByTimeAsync(PACE_MS);
-
-    expect(trade.searched).toEqual([
-      "Frostflame Nova 20",
-      "Frostflame Nova 20 exact",
-      "Repulsion any exact",
+    await vi.advanceTimersByTimeAsync(2 * PACE_MS);
+    expect(trade.searched).toEqual(["Frostflame Nova 20"]);
+    expect(rows.value.slice(0, 2).map(({ search }) => search)).toEqual([
+      "offer",
+      "offer",
     ]);
-    expect(rows.value[0].price).toBe("3 div");
+
+    searchRow(0);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(trade.searched.at(-1)).toBe("Frostflame Nova 20 exact");
   });
 
-  it("with buttons, searches no row that needs no search", async () => {
-    mode.onClick = true;
+  it("searches no row that needs no search", async () => {
     page.lines = GEM_LINES;
     const { show, searchRow } = await start();
     await show(openPanel());
@@ -341,8 +313,28 @@ describe("useExpeditionPrices", () => {
     expect(trade.searched).toEqual([]);
   });
 
-  it("with buttons, searches every gem without a price from the top, and offers one again after an error", async () => {
-    mode.onClick = true;
+  it("prices an item with a colon in its name, and offers no search for one without a price", async () => {
+    page.lines = [
+      "2x Zarokh's Reliquary Key: Blessed Bonds",
+      "1x Zarokh's Reliquary Key: Temporalis",
+      ...GEM_LINES.slice(2),
+    ];
+    const { rows, show, gemOf, searchRow } = await start();
+    await show(openPanel());
+    for (const row of [0, 1]) searchRow(row);
+    await vi.advanceTimersByTimeAsync(PACE_MS);
+
+    expect(
+      rows.value.slice(0, 2).map(({ price, search }) => [price, search]),
+    ).toEqual([
+      ["6 div", null],
+      [null, null],
+    ]);
+    expect([gemOf(0), gemOf(1)]).toEqual([null, null]);
+    expect(trade.searched).toEqual([]);
+  });
+
+  it("searches every gem without a price from the top, and offers one again after an error", async () => {
     page.lines = GEM_LINES;
     const { rows, show, searchRow } = await start();
     await show(openPanel());
@@ -361,8 +353,20 @@ describe("useExpeditionPrices", () => {
     expect(trade.searched).toEqual(["Frostflame Nova 20", "Repulsion any"]);
   });
 
-  it("with buttons, searches no waiting gem after the prices are hidden", async () => {
-    mode.onClick = true;
+  it.each(["click", "appraiser"] as const)(
+    "tells the pricer that the %s asked for a gem",
+    async (askedBy) => {
+      page.lines = GEM_LINES;
+      const { show, askForRow } = await start();
+      await show(openPanel());
+      askForRow(0, askedBy);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(trade.askedBy).toEqual([askedBy]);
+    },
+  );
+
+  it("searches no waiting gem after the prices are hidden", async () => {
     page.lines = GEM_LINES;
     const { show, hide, searchRow } = await start();
     await show(openPanel());
@@ -406,7 +410,6 @@ describe("ExpeditionPrices.vue", () => {
 
 describe("a gem in ExpeditionPrices.vue", () => {
   it("shows a button, then a spinner beside the gem that is searched and which gems wait", async () => {
-    mode.onClick = true;
     page.lines = GEM_LINES;
     const { show, searchRow } = await start();
     await show(openPanel());
@@ -429,6 +432,38 @@ describe("a gem in ExpeditionPrices.vue", () => {
     expect(html).toContain("waiting");
   });
 
+  it("waits without a button when the appraiser will search it, and has one after an error", async () => {
+    page.lines = GEM_LINES;
+    appraiser.isRunning = true;
+    const { rows, show, searchRow } = await start();
+    await show(openPanel());
+    const { init } = await import("@/web/i18n");
+    const { default: layer } = await import(
+      "@/web/expedition-prices/ExpeditionPrices.vue"
+    );
+    const render = async () =>
+      await renderToString(createSSRApp(layer).use(await init("en")));
+
+    expect(rows.value.map(({ search }) => search)).toEqual([
+      "upcoming",
+      "upcoming",
+      null,
+      null,
+      null,
+    ]);
+    const html = await render();
+    expect(html).not.toContain("<button");
+    expect(html.match(/waiting/g)).toHaveLength(2);
+    expect(trade.searched).toEqual([]);
+
+    searchRow(0);
+    await vi.advanceTimersByTimeAsync(0);
+    trade.answer("error");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(rows.value[0].search).toBe("failed");
+    expect((await render()).match(/<button/g)).toHaveLength(1);
+  });
+
   it("counts down to the next search on the first gem that waits, and on no other", async () => {
     page.lines = [
       "Skill Level 20: Frostflame Nova",
@@ -436,8 +471,10 @@ describe("a gem in ExpeditionPrices.vue", () => {
       "Skill: Repulsion",
       ...GEM_LINES.slice(3),
     ];
-    const { rows, show } = await start();
+    const { rows, show, searchRow } = await start();
     await show(openPanel());
+    for (const row of [0, 1, 2]) searchRow(row);
+    await vi.advanceTimersByTimeAsync(0);
     trade.answer("priced");
     await vi.advanceTimersByTimeAsync(1000);
     const { init } = await import("@/web/i18n");

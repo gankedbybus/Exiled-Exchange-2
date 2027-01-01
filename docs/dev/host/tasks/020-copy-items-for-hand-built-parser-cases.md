@@ -3,7 +3,7 @@
 **Status:** never attempted
 **Needs:** Path of Exile 2 on Windows
 **Origin:** [app/AGENTS.md](../../../../app/AGENTS.md#checks)
-**Verified:** 2026-10-27
+**Verified:** 2026-12-30
 
 The parser case rule in app/AGENTS.md says a parser case is the item text copied from the game. Neither
 `app/renderer/specs/` nor the git history holds a copy of the items below, so their cases in
@@ -21,8 +21,10 @@ copies, and one copy serves both tasks.
 | A rare jewel and a magic jewel | `RareJewel`, `MagicJewel` |
 | A crossbow with an increased Reload Speed modifier | `ReloadSpeedCrossbow` |
 | A Temple Tablet | `TempleTablet` |
+| An Essence of the Sanguar, and a wand with the modifier it adds, `Empowered Spells are Corrupting` | `EssenceOfTheSanguar`, `WandOfTheSanguar` |
 | A life flask and a mana flask | nothing: a new case each, which the poedb flask case in `specs/web/item-check.test.ts` then reads in place of the bases of the item data |
 | The boots or helmet with a keystone rune, and the Flesh Crucible, of [019](019-keystone-lines.md) | `KeystoneRuneLine`, `RandomKeystoneLine` |
+| In Russian: a rare and a normal Irradiated Tablet | `RuIrradiatedTablet`, `RuNormalIrradiatedTablet` |
 | In Japanese: Arrayed Focus, Array Buckler, Vagabond Armour, Atziri's Disdain and Atziri's Contempt. In German: Plated Vestments, Plated Raiment, Couture of Crimson and Coat of Red | the case for the same item in the `SharedNameItems` region, such as `JaArrayedFocus` |
 
 Some copied cases have lines that a later commit changed, and the commit does not say whether the
@@ -39,8 +41,8 @@ item data lacks: `RequiresUnknownFormat`, `ModifierLineUnknownFormat`,
 `NormalOnTradeOnlyBase`, `MagicNameWithHashOfAnotherItem`, `JaAtziriOnOtherBase` and
 `HybridDefenceRing` ([refinement 061](../../refinements/tasks/061-carapace-catalyst-defences-tag.md)).
 
-**Do.** Copy each item with the advanced descriptions key, as
-[section 3 of the runbook](../../runbooks/in-game-check.md#3-clipboard-capture-with-the-advanced-descriptions-key)
+**Do.** Copy each item with Ctrl + C, as
+[section 3 of the runbook](../../runbooks/in-game-check.md#3-clipboard-capture-with-the-advanced-descriptions)
 says, and paste the text unchanged. For a German or Japanese copy, set the game to that language
 first. Keep no account or character name in the text.
 
@@ -58,3 +60,4 @@ by hand. Each runs through `parseClipboard` in the suite that read the case it r
   report to Exiled Exchange 2, so the table no longer lists it.
 - 2026-10-27: Added the life and mana flask. No copied flask text exists, so the poedb flask case
   reads the flask bases of the item data.
+- 2026-12-30: Added the Essence of the Sanguar and its wand, which came with the game data of that day.

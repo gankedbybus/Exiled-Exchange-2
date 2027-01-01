@@ -200,11 +200,6 @@ export function createFilters(
     }
   }
 
-  const forAdornedJewel =
-    item.rarity === ItemRarity.Magic &&
-    // item.isCorrupted is left out, so the buyer can corrupt the jewel
-    item.category === ItemCategory.Jewel;
-
   if (
     !item.isUnmodifiable &&
     // A buyer of a waystone with the right modifiers does not care whether it is corrupted
@@ -216,7 +211,6 @@ export function createFilters(
   ) {
     filters.corrupted = {
       value: item.isCorrupted,
-      exact: forAdornedJewel,
     };
   }
 

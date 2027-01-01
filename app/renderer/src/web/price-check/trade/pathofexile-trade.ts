@@ -9,19 +9,20 @@ import {
 } from "../filters/interfaces";
 import { propSet } from "./prop-set";
 import { DateTime } from "luxon";
-import { Host } from "@/web/background/IPC";
-import {
-  Account,
-  getTradeEndpoint,
-  adjustRateLimits,
-  RATE_LIMIT_RULES,
-  preventQueueCreation,
-  searchListingType,
-} from "./common";
+import { preventQueueCreation, searchListingType } from "./common";
+import type {
+  FetchModInfo,
+  FetchResult,
+  FetchResultMod,
+  TradeDataRichLine,
+  TradeModHashes,
+  TradeModMetadata,
+} from "./fetch-result";
+import type { FilterRange, SearchResult, TradeRequest } from "./trade-request";
 import { STAT_BY_REF, CLIENT_STRINGS as _$, type Stat } from "@/assets/data";
-import { RateLimiter } from "./RateLimiter";
+import { readFetchAnswer, readSearchAnswer } from "./read-answers";
 import { withEnabledStats } from "./enabled-stats";
-import { readTradeData } from "./trade-response";
+import { sendTradeRequest, tradeLimits, type TradeSender } from "./trade-route";
 import { ModifierType } from "@/parser/modifiers";
 import { Cache } from "./Cache";
 import { parseAffixStrings } from "@/parser/Parser";
@@ -32,8 +33,10 @@ import {
   usePoeninja,
 } from "@/web/background/Prices";
 import { getCurrencyDetailsId } from "../trends/getDetailsId";
+import { madeFrom, received } from "./raw-answers";
 import { inDivines } from "./suggested-price";
 import { areaLevelByAscendancyPoints } from "../filters/create-item-filters";
+import { optionValueQueries } from "../filters/stat-option";
 
 export const CATEGORY_TO_TRADE_ID = new Map([
   [ItemCategory.Map, "map"],
@@ -211,7 +214,7 @@ export enum TradePropType {
   RitualStoneOtherMonsters,
 }
 
-enum TradeNumberColors {
+export enum TradeNumberColors {
   White = 0,
   Augmented = 1,
   Unmet = 2,
@@ -234,250 +237,6 @@ enum TradeNumberColors {
   Desecrated = 8731,
   Sanctified = 8732,
   Mutated = 8733,
-}
-
-interface FilterBoolean {
-  option?: "true" | "false";
-}
-interface FilterRange {
-  min?: number;
-  max?: number;
-}
-
-interface TradeRequest {
-  query: {
-    status: { option: "available" | "securable" | "online" | "any" };
-    name?: string;
-    type?: string;
-    stats: Array<{
-      type: "and" | "if" | "count" | "not";
-      value?: FilterRange;
-      filters: Array<{
-        id: string;
-        value?: {
-          min?: number;
-          max?: number;
-          option?: number | string;
-        };
-        disabled?: boolean;
-      }>;
-      disabled?: boolean;
-    }>;
-    filters: {
-      type_filters?: {
-        filters: {
-          rarity?: {
-            option?: "normal" | "magic" | "nonunique" | "uniquefoil";
-          };
-          category?: {
-            option?: string;
-          };
-          ilvl?: FilterRange;
-          quality?: FilterRange;
-        };
-      };
-      equipment_filters?: {
-        filters: {
-          // Attacks per Second
-          aps?: FilterRange;
-          // Armor Rating
-          ar?: FilterRange;
-          // Block
-          block?: FilterRange;
-          // Critical Strike Chance
-          crit?: FilterRange;
-          // Damage (not used)
-          // damage?: FilterRange
-          // Damage per Second
-          dps?: FilterRange;
-          // Elemental Damage per Second
-          edps?: FilterRange;
-          // Energy Shield
-          es?: FilterRange;
-          // Evasion Rating
-          ev?: FilterRange;
-          // Physical Damage per Second
-          pdps?: FilterRange;
-          // Augment Slots (still called rune on trade site)
-          rune_sockets?: FilterRange;
-          // Spirit
-          spirit?: FilterRange;
-          // reload time
-          reload_time?: FilterRange;
-          ward?: FilterRange;
-        };
-      };
-      req_filters?: {
-        filters: {
-          dex?: FilterRange;
-          int?: FilterRange;
-          lvl?: FilterRange;
-          str?: FilterRange;
-        };
-      };
-      map_filters?: {
-        filters: {
-          map_tier?: FilterRange;
-          map_revives?: FilterRange;
-          map_packsize?: FilterRange;
-          map_magic_monsters?: FilterRange;
-          map_rare_monsters?: FilterRange;
-          map_bonus?: FilterRange;
-          map_iir?: FilterRange;
-          map_gold?: FilterRange;
-          ultimatum_hint?: {
-            option?: "Victorious" | "Cowardly" | "Deadly";
-          };
-        };
-      };
-      misc_filters?: {
-        filters: {
-          alternate_art?: FilterBoolean;
-          area_level?: FilterRange;
-          corrupted?: FilterBoolean;
-          gem_level?: FilterRange;
-          gem_sockets?: FilterRange;
-          identified?: FilterBoolean;
-          mirrored?: FilterBoolean;
-          sanctified?: FilterBoolean;
-          sanctum_gold?: FilterRange;
-          unidentified_tier?: FilterRange;
-          veiled?: FilterBoolean;
-          fractured_item?: FilterBoolean;
-        };
-      };
-      trade_filters?: {
-        filters: {
-          collapse?: FilterBoolean;
-          indexed?: { option?: string };
-          price?: FilterRange | { option?: string };
-        };
-      };
-    };
-  };
-  sort: {
-    price: "asc";
-  };
-}
-
-export interface SearchResult {
-  id: string;
-  result: string[];
-  total: number;
-  inexact?: boolean;
-}
-
-interface TradeModMetadata {
-  name: string;
-  tier: string;
-  level: number;
-  magnitudes: Array<{ hash: string; min: string; max: string }>;
-}
-
-export type TradeModHashes = [string, number[] | null];
-
-interface TradeDataRichLine {
-  name: string;
-  values: Array<[string, TradeNumberColors]>;
-  displayMode: number;
-  type?: TradePropType;
-  icon?: string;
-}
-interface FetchModInfo {
-  name?: string;
-  tier?: string;
-  level?: number;
-  magnitudes: Array<{ min: string; max: string }>;
-}
-
-interface FetchResultMod {
-  description: string;
-  hash: string;
-  mods?: FetchModInfo[];
-}
-
-interface FetchResult {
-  id: string;
-  item: {
-    w: 2;
-    h: 3;
-    icon: string;
-    sockets: Array<{
-      group: number;
-      type: string;
-      // sacred:orange, primal:blue,vivid:yellow, wild:purple
-      item?:
-        | "rune"
-        | "soulcore"
-        | "sacredtalisman"
-        | "primaltalisman"
-        | "vividtalisman"
-        | "wildtalisman"
-        | "jewel";
-    }>;
-    fractured?: true;
-    name: string;
-    typeLine: string;
-    baseType: string;
-    rarity: ItemRarity;
-    frameType?: DisplayFrameType;
-    ilvl?: number;
-    identified: boolean;
-    unidentifiedTier?: number;
-    note?: string;
-    sanctified?: true;
-    duplicated?: true;
-    stackSize?: number;
-    corrupted?: true;
-    doubleCorrupted?: true;
-    gemSockets?: string[];
-    properties?: TradeDataRichLine[];
-    requirements?: TradeDataRichLine[];
-    extended?: FetchResultExtended;
-    grantedSkills?: TradeDataRichLine[];
-    implicitMods?: FetchResultMod[] | string[];
-    explicitMods?: FetchResultMod[] | string[];
-    craftedMods?: FetchResultMod[] | string[];
-    mutatedMods?: FetchResultMod[] | string[];
-    enchantMods?: FetchResultMod[] | string[];
-    runeMods?: FetchResultMod[] | string[];
-    veiledMods?: FetchResultMod[] | string[];
-    pseudoMods?: FetchResultMod[] | string[];
-    desecratedMods?: FetchResultMod[] | string[];
-    fracturedMods?: FetchResultMod[] | string[];
-    socketedItems?: FetchResult["item"][];
-  };
-  listing: {
-    indexed: string;
-    fee?: number;
-    price?: {
-      amount: number;
-      currency: string;
-      type: "~price";
-    };
-    account: Account;
-    in_demand?: boolean;
-  };
-  gone?: boolean;
-}
-
-export interface FetchResultExtended {
-  dps?: number;
-  pdps?: number;
-  edps?: number;
-  ar?: number;
-  ev?: number;
-  es?: number;
-  ward?: number;
-  dps_aug?: boolean;
-  pdps_aug?: boolean;
-  edps_aug?: boolean;
-  ar_aug?: boolean;
-  ev_aug?: boolean;
-  es_aug?: boolean;
-  ward_aug?: boolean;
-  mods?: Record<string, TradeModMetadata[]>;
-  hashes?: Record<string, TradeModHashes[]>;
 }
 
 export interface DisplayItemLine {
@@ -630,12 +389,11 @@ export function createTradeRequest(
   if (filters.foil && !filters.foil.disabled) {
     propSet(query.filters, "type_filters.filters.rarity.option", "uniquefoil");
   } else if (filters.rarity) {
-    const isMagicOff =
-      filters.rarity.value === "magic" && filters.rarity.disabled;
+    const { rarity } = filters;
     propSet(
       query.filters,
       "type_filters.filters.rarity.option",
-      isMagicOff ? "nonunique" : filters.rarity.value,
+      rarity.value === "magic" && rarity.disabled ? "nonunique" : rarity.value,
     );
   }
 
@@ -776,15 +534,13 @@ export function createTradeRequest(
     );
   }
 
-  if (
-    (filters.corrupted?.value === false || filters.corrupted?.exact) &&
-    filters.corrupted &&
-    (!filters.sanctified || (filters.sanctified && filters.sanctified.disabled))
-  ) {
+  const corrupted = filters.corrupted?.value;
+  const mayBeSanctified = filters.sanctified && !filters.sanctified.disabled;
+  if (corrupted === true || (corrupted === false && !mayBeSanctified)) {
     propSet(
       query.filters,
       "misc_filters.filters.corrupted.option",
-      filters.corrupted.value ? "true" : "false",
+      corrupted ? "true" : "false",
     );
   }
 
@@ -808,10 +564,7 @@ export function createTradeRequest(
     propSet(query.filters, "misc_filters.filters.mirrored.option", "false");
   }
 
-  if (
-    filters.sanctified ||
-    (filters.corrupted?.value === true && !filters.corrupted?.exact)
-  ) {
+  if (filters.sanctified || corrupted === "any") {
     if (filters.sanctified?.disabled) {
       propSet(query.filters, "misc_filters.filters.sanctified.option", "false");
     }
@@ -832,6 +585,7 @@ export function createTradeRequest(
         STAT_BY_REF(TOTAL_MODS_TEXT.EMPTY_MODIFIERS[stat.option.value]);
       const emptyId = emptyStat?.trade.ids?.[ModifierType.Pseudo][0];
       if (emptyId && stat.roll) {
+        // The trade site counts each group toward its limit for a search
         query.stats[0].filters.push({
           id: emptyId,
           value: { ...getMinMax(stat.roll) },
@@ -1011,35 +765,17 @@ export function createTradeRequest(
   }
   for (const stat of stats) {
     if (stat.not) continue;
-    if (stat.statRef === "Only affects Passives in # Ring") {
-      const metaSource = stat.roll;
-      if (!metaSource?.bounds) continue;
-      const metamorphosisCount = metaSource.bounds.max;
-      const metamorphosisCurrent = metaSource.min as number;
-      const builtTradeFilter = Array.from(
-        { length: metamorphosisCount },
-        (_, index) => ({
-          id: `${stat.tradeId[0]}|${index + 1}`,
-          disabled: index + 1 !== metamorphosisCurrent,
-        }),
-      );
-      query.stats.push({
-        type: "count",
-        value: { min: 1 },
-        disabled: stat.disabled,
-        filters: builtTradeFilter,
-      });
-      continue;
-    }
-
-    if (stat.tradeId.length === 1) {
-      qAnd.filters.push(tradeIdToQuery(stat.tradeId[0], stat));
+    const queries =
+      optionValueQueries(stat) ??
+      stat.tradeId.map((id) => tradeIdToQuery(id, stat));
+    if (queries.length === 1) {
+      qAnd.filters.push(queries[0]);
     } else {
       query.stats.push({
         type: "count",
         value: { min: 1 },
         disabled: stat.disabled,
-        filters: stat.tradeId.map((id) => tradeIdToQuery(id, stat)),
+        filters: queries,
       });
     }
   }
@@ -1086,19 +822,19 @@ export function forgetTradeResults(body: TradeRequest, leagueId: string): void {
 export async function requestTradeResultList(
   body: TradeRequest,
   leagueId: string,
+  sender?: TradeSender,
 ): Promise<SearchResult> {
   let data = cache.get<SearchResult>([body, leagueId]);
 
   if (!data) {
     preventQueueCreation([
-      { count: 1, limiters: RATE_LIMIT_RULES.SEARCH },
-      { count: 1, limiters: RATE_LIMIT_RULES.FETCH },
+      { count: 1, limiters: tradeLimits("SEARCH") },
+      { count: 1, limiters: tradeLimits("FETCH") },
     ]);
 
-    await RateLimiter.waitMulti(RATE_LIMIT_RULES.SEARCH);
-
-    const response = await Host.proxy(
-      `${getTradeEndpoint()}/api/trade2/search/${leagueId}`,
+    const response = await sendTradeRequest(
+      "SEARCH",
+      `search/${encodeURIComponent(leagueId)}`,
       {
         method: "POST",
         headers: {
@@ -1107,10 +843,10 @@ export async function requestTradeResultList(
         },
         body: JSON.stringify(withEnabledStats(body)),
       },
+      sender,
     );
-    adjustRateLimits(RATE_LIMIT_RULES.SEARCH, response.headers);
 
-    data = await readTradeData<SearchResult>(response);
+    data = received(await readSearchAnswer(response));
 
     cache.set<SearchResult>([body, leagueId], data);
   }
@@ -1121,7 +857,7 @@ export async function requestTradeResultList(
 export async function requestResults(
   queryId: string,
   resultIds: string[],
-  opts: { accountName: string },
+  opts: { accountName: string; sender?: TradeSender },
 ): Promise<PricingResult[]> {
   const { cachedCurrencyByQuery, xchgRateCurrency, findPriceByQuery } =
     usePoeninja();
@@ -1131,17 +867,14 @@ export async function requestResults(
   let data = cache.get<FetchResult[]>(resultIds);
 
   if (!data) {
-    await RateLimiter.waitMulti(RATE_LIMIT_RULES.FETCH);
-
-    const response = await Host.proxy(
-      `${getTradeEndpoint()}/api/trade2/fetch/${resultIds.join(",")}?query=${queryId}`,
+    const response = await sendTradeRequest(
+      "FETCH",
+      `fetch/${resultIds.join(",")}?query=${queryId}`,
+      undefined,
+      opts.sender,
     );
-    adjustRateLimits(RATE_LIMIT_RULES.FETCH, response.headers);
 
-    const _data = await readTradeData<{
-      result: Array<FetchResult | null>;
-    }>(response);
-    data = _data.result.filter((res) => res != null);
+    data = (await readFetchAnswer(response)).map(received);
 
     cache.set<FetchResult[]>(resultIds, data);
   }
@@ -1169,9 +902,9 @@ export async function requestResults(
         ? xchgRateCurrency.value
         : DivCurrency;
     const prop = (type: TradePropType) =>
-      result.item.properties?.find((p) => p.type === type)?.values[0][0];
+      result.item.properties?.find((p) => p.type === type)?.values[0]?.[0];
 
-    return {
+    return madeFrom(result, {
       id: result.id,
       itemLevel: prop(TradePropType.ItemLevel) ?? String(result.item.ilvl),
       stackSize: result.item.stackSize,
@@ -1209,7 +942,7 @@ export async function requestResults(
       displayItem,
       inDemand: result.listing.in_demand,
       gone: result.gone,
-    };
+    });
   });
 }
 
@@ -1801,9 +1534,7 @@ function buildMageBloodNotFilter(
     (m) => `${tradeId}|${m.value}`,
   );
 
-  countFilter.value = {
-    min: 1,
-  };
+  countFilter.value = { min: 1 };
   if (dupCount === 1) {
     countFilter.filters.push(
       ...legacyTradeIds.map((id) => ({
@@ -1814,10 +1545,12 @@ function buildMageBloodNotFilter(
     return countFilter;
   }
   if (dupCount === 2) {
+    // Four lines with two duplicates have exactly two kinds
+    countFilter.value = { min: 2, max: 2 };
     countFilter.filters.push(
       ...legacyTradeIds.map((id) => ({
         id,
-        value: { min: 1 },
+        value: { min: 1, max: 3 },
       })),
     );
   }

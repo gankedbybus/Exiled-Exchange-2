@@ -27,7 +27,12 @@ that is signed in, so you sign in through Kalandra's [built-in browser](/price-c
 
 6. Press the overlay key (`Shift + Space` by default) to switch between the built-in browser and the game.
 
-Price checks now search the private league, and the requests Kalandra sends to the trade site use your sign-in.
+Price checks now search the private league, and the requests Kalandra sends to the trade site use your sign-in. To delete it, uncheck
+**Enable builtin browser**.
+
+With Kalandra's browser extension in a browser that is signed in to `pathofexile.com`, only step 1 is needed. The **Price check**
+page shows whether the browser is connected and signed in. Your browser adds the sign-in by itself, and Kalandra never gets, reads or
+stores its cookie, session or token.
 
 ## What to expect
 

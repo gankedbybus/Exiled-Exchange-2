@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ControllerAction } from "../../ipc/hotkeys";
 import type { ShortcutAction } from "../../ipc/types";
-import { GameConfig } from "../src/host-files/GameConfig";
 import { Logger } from "../src/RemoteLogger";
 import { HostClipboard, NoItemTextError } from "../src/shortcuts/HostClipboard";
 import { Shortcuts, type ShortcutSettings } from "../src/shortcuts/Shortcuts";
@@ -52,8 +51,7 @@ beforeEach(async () => {
   process.argv.push("--no-overlay");
   overlay = new OverlayWindow(server, logger, game);
   process.argv.pop();
-  const gameConfig = new GameConfig(logger);
-  shortcuts = new Shortcuts(logger, overlay, game, gameConfig, server);
+  shortcuts = new Shortcuts(logger, overlay, game, server);
 });
 
 afterEach(() => {
@@ -61,6 +59,7 @@ afterEach(() => {
   hook.reset();
   globalShortcut.unregisterAll();
   globalShortcut.taken.clear();
+  globalShortcut.failing.clear();
 });
 
 function trigger(shortcut: string): ShortcutAction {
@@ -166,6 +165,17 @@ describe("a trigger-event hotkey", () => {
 });
 
 describe("updateActions", () => {
+  it("registers a changed hotkey at once when it arrives after the game got the focus", async () => {
+    await registerOnFocus([trigger("Shift + Space"), trigger("F5")]);
+    shortcuts.updateActions(settings([trigger("Shift + X"), trigger("F5")]));
+    expect(registered()).toEqual(["Shift+X", "F5"]);
+    expect(unregisteredLists().at(-1)).toEqual([]);
+
+    await setGameActive(false);
+    shortcuts.updateActions(settings([trigger("F6")]));
+    expect(registered()).toEqual([]);
+  });
+
   it("leaves out and logs each hotkey the game uses", async () => {
     await registerOnFocus([
       trigger("Ctrl + F"),
@@ -181,12 +191,12 @@ describe("updateActions", () => {
     }
   });
 
-  it("leaves out the copy keys, which add the game's show mods key, Alt by default", async () => {
+  it("leaves out the copy keys", async () => {
     await registerOnFocus([trigger("Ctrl + Alt + C"), trigger("Ctrl + C")]);
 
-    expect(registered()).toEqual([]);
+    expect(registered()).toEqual(["Ctrl+Alt+C"]);
     expect(logger.history).toContain(
-      'error [Shortcuts] Hotkey "Ctrl + Alt + C" reserved by the game will not be registered.',
+      'error [Shortcuts] Hotkey "Ctrl + C" reserved by the game will not be registered.',
     );
   });
 
@@ -235,7 +245,7 @@ describe("the hotkeys main sends as not registered", () => {
     await registerOnFocus([
       trigger("Ctrl + Foo"),
       trigger("Ctrl + F"),
-      trigger("Ctrl + Alt + C"),
+      trigger("Ctrl + C"),
       trigger("F5"),
       trigger("F5"),
       trigger("F6"),
@@ -245,10 +255,26 @@ describe("the hotkeys main sends as not registered", () => {
       [
         { shortcut: "Ctrl + Foo", reason: "unknown-key" },
         { shortcut: "Ctrl + F", reason: "game-key" },
-        { shortcut: "Ctrl + Alt + C", reason: "game-key" },
+        { shortcut: "Ctrl + C", reason: "game-key" },
       ],
     ]);
   });
+
+  it.each(["Ctrl", "Alt", "Ctrl + Shift", "Ctrl + Shift + Alt"])(
+    "names %j as a hotkey with only modifier keys, and logs that",
+    async (shortcut) => {
+      await registerOnFocus([trigger(shortcut), trigger("Shift + F5")]);
+
+      expect(registered()).toEqual(["Shift+F5"]);
+      expect(unregisteredLists()).toEqual([
+        [{ shortcut, reason: "only-modifiers" }],
+      ]);
+      expect(logger.history).toContain(
+        `error [Shortcuts] Hotkey "${shortcut}" has only modifier keys and will not be registered.`,
+      );
+      expect(logger.history).not.toContain("unknown key name");
+    },
+  );
 
   it("sends an empty list for a config whose hotkeys main all registers", async () => {
     await registerOnFocus([trigger("F5")]);
@@ -265,6 +291,20 @@ describe("the hotkeys main sends as not registered", () => {
       [],
       [{ shortcut: "Shift + F6", reason: "taken" }],
     ]);
+  });
+
+  it("adds a hotkey that Electron throws for, logs the error and registers the hotkeys after it", async () => {
+    globalShortcut.failing.add("F5");
+    await registerOnFocus([trigger("F5"), trigger("F6")]);
+
+    expect(registered()).toEqual(["F6"]);
+    expect(unregisteredLists()).toEqual([
+      [],
+      [{ shortcut: "F5", reason: "taken" }],
+    ]);
+    expect(logger.history).toContain(
+      'error [Shortcuts] Cannot register the hotkey "F5": Error processing argument at index 0, conversion failure from F5',
+    );
   });
 
   it("sends no new list when the game window becomes active again with the same hotkeys taken", async () => {
@@ -417,7 +457,7 @@ describe("Shortcuts.copyItemText", () => {
     vi.restoreAllMocks();
   });
 
-  it("presses the copy keys of the advanced descriptions once, returns the text and releases the keys", async () => {
+  it("presses the copy keys once, returns the text and releases the keys", async () => {
     vi.spyOn(HostClipboard.prototype, "readItemText").mockImplementation(
       async (press) => {
         press();
@@ -427,7 +467,7 @@ describe("Shortcuts.copyItemText", () => {
 
     expect(await shortcuts.copyItemText()).toBe("Item Class: Rings");
     expect(hook.pressed.filter((key) => key === "C tap")).toHaveLength(1);
-    expect(hook.pressed).toContain("Ctrl down");
+    expect(hook.pressed).toEqual(["Ctrl down", "C tap"]);
     // The keys go up 10 ms later, which would otherwise add them to the presses of a later test
     await vi.waitFor(() => {
       expect(hook.pressed.at(-1)).toBe("Ctrl up");
@@ -468,13 +508,30 @@ describe("Ctrl and the mouse wheel with stash scrolling on", () => {
     expect(hook.pressed).toEqual(taps);
   });
 
+  it.each([
+    ["at the right edge of the stash", 1720, []],
+    ["right of the stash", 1721, ["ArrowRight tap"]],
+  ])("counts the black bar of a 32:9 window: %s", (_place, x, taps) => {
+    vi.spyOn(game, "bounds", "get").mockReturnValue({
+      x: 0,
+      y: 0,
+      width: 5120,
+      height: 1440,
+    });
+
+    hook.wheel(x, 500, 1, { ctrlKey: true });
+
+    expect(hook.pressed).toEqual(taps);
+  });
+
   it("taps ArrowLeft when the wheel turns the other way", () => {
     hook.wheel(1500, 700, -1, { ctrlKey: true });
 
     expect(hook.pressed).toEqual(["ArrowLeft tap"]);
   });
 
-  it("taps nothing without Ctrl, with stash scrolling off or while the game is not active", async () => {
+  it("taps nothing on zero wheel rotation, without Ctrl, with stash scrolling off or while the game is not active", async () => {
+    hook.wheel(1500, 700, 0, { ctrlKey: true });
     hook.wheel(1500, 700, 1);
     shortcuts.updateActions(settings([]));
     hook.wheel(1500, 700, 1, { ctrlKey: true });
@@ -483,5 +540,62 @@ describe("Ctrl and the mouse wheel with stash scrolling on", () => {
     hook.wheel(1500, 700, 1, { ctrlKey: true });
 
     expect(hook.pressed).toEqual([]);
+  });
+});
+
+describe("configure-desktop-shortcuts user action", () => {
+  it("delegates to registrar.configure and keys.configure, updates unregistered hotkeys and logs failures", async () => {
+    let configured: ShortcutAction[] = [];
+    let keyboardConfigured = 0;
+    let fail = false;
+    const toggleAction: ShortcutAction = {
+      shortcut: "Shift + Space",
+      action: { type: "toggle-overlay" },
+    };
+    const custom = new Shortcuts(logger, overlay, game, server, {
+      registrar: {
+        releasePressedKeys: false,
+        register: () => [
+          { shortcut: "Shift + Space", reason: "desktop-unapproved" },
+        ],
+        unregisterAll: () => {},
+        configure: async (actions) => {
+          if (fail) throw new Error("portal down");
+          configured = actions;
+          return [];
+        },
+      },
+      keys: {
+        keyTap: () => {},
+        keyToggle: () => {},
+        configure: async () => {
+          keyboardConfigured++;
+        },
+      },
+      enableGlobalHook: false,
+    });
+    custom.updateActions(settings([toggleAction]));
+    await setGameActive(true);
+    expect(unregisteredLists().at(-1)).toEqual([
+      { shortcut: "Shift + Space", reason: "desktop-unapproved" },
+    ]);
+
+    await server.emit("CLIENT->MAIN::configure-desktop-shortcuts", {});
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(configured).toEqual([toggleAction]);
+    expect(unregisteredLists().at(-1)).toEqual([]);
+
+    await server.emit("CLIENT->MAIN::configure-desktop-shortcuts", {
+      target: "keyboard",
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(keyboardConfigured).toBe(1);
+
+    fail = true;
+    await server.emit("CLIENT->MAIN::configure-desktop-shortcuts", {});
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(logger.history).toContain(
+      "error [Shortcuts] Failed to configure desktop permissions: portal down",
+    );
   });
 });

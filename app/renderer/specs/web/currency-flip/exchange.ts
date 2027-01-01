@@ -4,9 +4,8 @@ import { fakeFrame } from "@specs/web/stash-prices/fake-capture";
 import type { GameFrame } from "@/web/screen-reading/game-frame";
 import type { PixelImage } from "@/web/stash-prices/cell-classifier";
 
-/** Where the capture is in the game window, and where it was in the maintainer's picture. */
+/** Where the test puts the capture in the game window. */
 const PLACE = { left: 300, top: 180 };
-const CUT = { left: 103, top: 120 };
 
 /** A game window of 1440 lines with the top of the Currency Exchange, from a capture of the game. */
 function exchangeWindow(): PixelImage {
@@ -26,6 +25,7 @@ export function lineAt(place: Omit<TextLine, "words">): TextLine {
   return { ...place, words };
 }
 
+/** A line at a place in the capture. */
 const line = (
   text: string,
   left: number,
@@ -35,24 +35,24 @@ const line = (
 ): TextLine =>
   lineAt({
     text,
-    left: left - CUT.left + PLACE.left,
-    right: right - CUT.left + PLACE.left,
-    top: top - CUT.top + PLACE.top,
-    bottom: bottom - CUT.top + PLACE.top,
+    left: left + PLACE.left,
+    right: right + PLACE.left,
+    top: top + PLACE.top,
+    bottom: bottom + PLACE.top,
   });
 
-/** The lines that Windows read in the picture, with other names in place of its two. */
+/** The lines that Windows read around the capture in the game, with other names in place of its two. */
 export function exchangeLines(want: string, have: string): TextLine[] {
   return [
-    line("SLOU", 36, 102, 173, 195),
-    line("I,WANT", 252, 331, 161, 179),
-    line(want, 205, 308, 217, 236),
-    line("WIARkÉi RATIO", 562, 721, 128, 148),
-    line("v: 320", 590, 658, 161, 178),
-    line("1 : 230 230", 591, 737, 217, 237),
-    line("800", 625, 656, 285, 300),
-    line("I HÅVE", 923, 992, 158, 179),
-    line(have, 870, 1025, 217, 241),
+    line("SLOU", -67, -1, 53, 75),
+    line("I,WANT", 149, 228, 41, 59),
+    line(want, 102, 205, 97, 116),
+    line("WIARkÉi RATIO", 459, 618, 8, 28),
+    line("v: 320", 487, 555, 41, 58),
+    line("1 : 230 230", 488, 634, 97, 117),
+    line("800", 522, 553, 165, 180),
+    line("I HÅVE", 820, 889, 38, 59),
+    line(have, 767, 922, 97, 121),
   ];
 }
 
@@ -73,8 +73,15 @@ class CanvasPixels implements PixelImage {
   }
 }
 
-/** A frame of the exchange that gives its pixels as a canvas does. */
-export function exchangeFrame(): GameFrame {
-  const { size, read } = fakeFrame(exchangeWindow());
+let drawn: PixelImage | undefined;
+
+/** A frame of the exchange that gives its pixels as a canvas does, below a title bar of `titleBar` white lines. */
+export function exchangeFrame(titleBar = 0): GameFrame {
+  drawn ??= exchangeWindow();
+  const { width, height, data } = drawn;
+  const lines = height + titleBar;
+  const whole = new Uint8ClampedArray(width * lines * 4).fill(255);
+  whole.set(data, width * titleBar * 4);
+  const { size, read } = fakeFrame({ width, height: lines, data: whole });
   return { size, read: (area) => new CanvasPixels(read(area)) };
 }

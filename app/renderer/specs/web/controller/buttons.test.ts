@@ -1,16 +1,18 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { screenReadingDefault } from "@/web/screen-reading/settings";
-import { readKeyText } from "@/web/controller/binding-text";
+import { flipKeyText, readKeyText } from "@/web/controller/binding-text";
 import {
   heldButtons,
   isRecording,
   isStickMoved,
   pressDetector,
   recordPress,
+  setPadsOfMain,
 } from "@/web/controller/buttons";
 import { connectControllers, moveStick } from "./fake-controller";
 
 afterEach(() => {
+  setPadsOfMain([]);
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -28,6 +30,16 @@ describe("heldButtons", () => {
 
     expect(heldButtons()).toEqual([[10, 11], [3]]);
   });
+
+  it("adds the controllers that main reads, until it sends others", () => {
+    const hold = connectControllers(1);
+    hold([0]);
+    setPadsOfMain([{ buttons: [10, 11], isStickMoved: false }]);
+    expect(heldButtons()).toEqual([[0], [10, 11]]);
+
+    setPadsOfMain([]);
+    expect(heldButtons()).toEqual([[0]]);
+  });
 });
 
 describe("isStickMoved", () => {
@@ -36,6 +48,10 @@ describe("isStickMoved", () => {
     moveStick(0.2);
     expect(isStickMoved()).toBe(false);
     moveStick(-0.9);
+    expect(isStickMoved()).toBe(true);
+    moveStick(0);
+    expect(isStickMoved()).toBe(false);
+    setPadsOfMain([{ buttons: [], isStickMoved: true }]);
     expect(isStickMoved()).toBe(true);
   });
 });
@@ -161,5 +177,16 @@ describe("readKeyText", () => {
 
     config.controller.enabled = false;
     expect(readKeyText(config, t)).toBe(key ?? "");
+  });
+
+  it("does not name what checks a currency flip, which has a text of its own", () => {
+    const config = {
+      screenReading: { ...screenReadingDefault(), key: "F6", flipKey: "F8" },
+      controller: { enabled: true, bindings: { "read-exchange": [10] } },
+    };
+    expect(readKeyText(config, t)).toBe("F6");
+    expect(flipKeyText(config, t)).toBe(
+      'key_or_buttons{"key":"F8","buttons":"button_10"}',
+    );
   });
 });

@@ -36,6 +36,18 @@ const ART_BRIGHTNESS = 22;
 /** The brightness that counts of a line, so that bright art does not outweigh the lines. */
 const LINE_BRIGHTNESS = 60;
 
+/**
+ * The least of each color in the frame of an item that the search finds, (230, 180, 119) in a screenshot, and how much a
+ * color varies along it, where the art beside it changes it.
+ */
+const FRAME_BRIGHTNESS = 80;
+const FRAME_SPREAD = 30;
+/**
+ * The fewest places at which the art of an item two cells wide and one high crosses its middle: at 6 or more of a real
+ * belt. The tips of two rings beside each other met at up to 3 in a brighter picture.
+ */
+export const MIN_WIDE_CROSSINGS = 5;
+
 /** Returns the red, green and blue of the pixel at a place of the image. */
 export function colorAt(image: PixelImage, x: number, y: number): number[] {
   const at = (Math.floor(y) * image.width + Math.floor(x)) * 4;
@@ -43,15 +55,23 @@ export function colorAt(image: PixelImage, x: number, y: number): number[] {
 }
 
 /** Returns how bright the pixel at a place of the image is to the eye, from 0 to 255. */
-function lightAt(image: PixelImage, x: number, y: number): number {
+export function lightAt(image: PixelImage, x: number, y: number): number {
   const [red, green, blue] = colorAt(image, x, y);
   return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
 }
 
-function isArtAt(image: PixelImage, x: number, y: number): boolean {
+export function isArtAt(image: PixelImage, x: number, y: number): boolean {
   return (
     lightAt(image, x, y) >= ART_BRIGHTNESS && kindAt(image, x, y) !== "item"
   );
+}
+
+/** What else the search for the lines of a grid uses, where the items have frames of their own. */
+interface LineOptions {
+  /** Returns whether a color is that of a frame, which is no line. */
+  isFrame?: (color: number[]) => boolean;
+  /** The part of the light that each 1/32 of a cell away from the place costs. */
+  farCost?: number;
 }
 
 /** Returns the grid moved onto the lines of the picture: one pixel beside them, art of one item seems to touch the next. */
@@ -59,9 +79,12 @@ export function onTheLines(
   image: PixelImage,
   grid: Grid,
   { columns, rows }: GridSize,
+  { isFrame = () => false, farCost = 0 }: LineOptions = {},
 ): Grid {
   const lineLight = (x: number, y: number) =>
-    Math.min(LINE_BRIGHTNESS, lightAt(image, x, y));
+    isFrame(colorAt(image, x, y))
+      ? 0
+      : Math.min(LINE_BRIGHTNESS, lightAt(image, x, y));
   const drift = (down: boolean) => {
     const reach = Math.ceil(DRIFT * grid.cell * 2);
     let best = { light: -1, offset: 0 };
@@ -80,6 +103,7 @@ export function onTheLines(
           }
         }
       }
+      light *= 1 - (farCost * 32 * Math.abs(offset)) / grid.cell;
       const isNearer = Math.abs(offset) < Math.abs(best.offset);
       if (light > best.light || (light === best.light && isNearer)) {
         best = { light, offset };
@@ -95,7 +119,7 @@ export function onTheLines(
 }
 
 /** Returns at how many places art crosses the line between a cell and the next one, to its right or under it. */
-function countCrossings(
+export function countCrossings(
   image: PixelImage,
   grid: Grid,
   { x, y }: { x: number; y: number },
@@ -113,6 +137,37 @@ function countCrossings(
     }
   }
   return count;
+}
+
+/**
+ * Returns whether a line between two cells has one bright color all along it: the frame that the game draws around each
+ * item that the search of the stash finds.
+ */
+export function hasFrame(
+  image: PixelImage,
+  grid: Grid,
+  { x, y }: { x: number; y: number },
+  down: boolean,
+): boolean {
+  return [-1, 0, 1].some((pixels) => {
+    const colors: number[][] = [];
+    for (let along = FIRST; along <= LAST; along += STEP) {
+      const column =
+        grid.left +
+        (down ? (x + along) * grid.cell : (x + 1) * grid.cell + pixels);
+      const row =
+        grid.top +
+        (down ? (y + 1) * grid.cell + pixels : (y + along) * grid.cell);
+      colors.push(colorAt(image, column, row));
+    }
+    return [0, 1, 2].every((c) => {
+      const values = colors.map((color) => color[c]);
+      return (
+        Math.min(...values) >= FRAME_BRIGHTNESS &&
+        Math.max(...values) - Math.min(...values) <= FRAME_SPREAD
+      );
+    });
+  });
 }
 
 /** Returns whether a place holds all of another, smaller one. */
@@ -186,13 +241,17 @@ export function itemsIn(
     };
     return [right, under].flatMap(({ from, to, down, isIn }) => {
       if (!isIn || !groups[from].length || !groups[to].length) return [];
+      if (hasFrame(image, grid, { x, y }, down)) return [];
       const strength = countCrossings(image, grid, { x, y }, down);
       return strength > 0 ? [{ from, to, strength }] : [];
     });
   });
   // The strongest first: where the art of two items meets, it does so at fewer places than inside an item
   links.sort((a, b) => b.strength - a.strength);
-  for (const { from, to } of links) {
+  for (const { from, to, strength } of links) {
+    const isPair =
+      to === from + 1 && groups[from].length + groups[to].length === 2;
+    if (isPair && strength < MIN_WIDE_CROSSINGS) continue;
     if (groups[from] === groups[to]) continue;
     const joined = [...groups[from], ...groups[to]];
     const place = around(joined.map(cellOf));

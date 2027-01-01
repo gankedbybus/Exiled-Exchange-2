@@ -21,6 +21,7 @@ import {
   StatFilter,
   StatFilterRoll,
 } from "../interfaces";
+import { weaponDps } from "./weapon-dps";
 
 export function filterItemProp(ctx: FiltersCreationContext) {
   const { category } = ctx.item;
@@ -172,104 +173,30 @@ export const WEAPON_STATS = new Set<string>([
 function weaponProps(ctx: FiltersCreationContext) {
   const { item } = ctx;
 
-  const attackSpeed = calcPropBounds(
-    item.weaponAS ?? 0,
-    { incr: ["#% increased Attack Speed"], flat: [] },
-    item,
-  );
-  const physQ20 = propAt20Quality(
-    item.weaponPHYSICAL ?? 0,
-    QUALITY_STATS.PHYSICAL_DAMAGE,
-    item,
-  );
-  const pdpsQ20: StatRoll = {
-    value: physQ20.roll.value * attackSpeed.roll.value,
-    min: physQ20.roll.min * attackSpeed.roll.min,
-    max: physQ20.roll.max * attackSpeed.roll.max,
-  };
+  const { attackSpeed, physical, elemental, fire, cold, lightning, total } =
+    weaponDps(item);
 
-  const eleDmg = calcPropBounds(
-    item.weaponELEMENTAL ?? 0,
-    {
-      flat: [
-        "Adds # to # Lightning Damage",
-        "Adds # to # Cold Damage",
-        "Adds # to # Fire Damage",
-      ],
-      incr: [],
-    },
-    item,
-  );
-
-  const fireDmg = calcPropBounds(
-    item.weaponFIRE ?? 0,
-    {
-      flat: ["Adds # to # Fire Damage"],
-      incr: [],
-    },
-    item,
-  );
-  const coldDmg = calcPropBounds(
-    item.weaponCOLD ?? 0,
-    {
-      flat: ["Adds # to # Cold Damage"],
-      incr: [],
-    },
-    item,
-  );
-  const lightningDmg = calcPropBounds(
-    item.weaponLIGHTNING ?? 0,
-    {
-      flat: ["Adds # to # Lightning Damage"],
-      incr: [],
-    },
-    item,
-  );
-
-  const edps: StatRoll = {
-    value: eleDmg.roll.value * attackSpeed.roll.value,
-    min: eleDmg.roll.min * attackSpeed.roll.min,
-    max: eleDmg.roll.max * attackSpeed.roll.max,
-  };
-  const dps: StatRoll = {
-    value: pdpsQ20.value + edps.value,
-    min: pdpsQ20.min + edps.min,
-    max: pdpsQ20.max + edps.max,
-  };
-  const fireDps: StatRoll = {
-    value: fireDmg.roll.value * attackSpeed.roll.value,
-    min: fireDmg.roll.min * attackSpeed.roll.min,
-    max: fireDmg.roll.max * attackSpeed.roll.max,
-  };
-  const coldDps: StatRoll = {
-    value: coldDmg.roll.value * attackSpeed.roll.value,
-    min: coldDmg.roll.min * attackSpeed.roll.min,
-    max: coldDmg.roll.max * attackSpeed.roll.max,
-  };
-  const lightningDps: StatRoll = {
-    value: lightningDmg.roll.value * attackSpeed.roll.value,
-    min: lightningDmg.roll.min * attackSpeed.roll.min,
-    max: lightningDmg.roll.max * attackSpeed.roll.max,
-  };
+  const elementalShare = elemental.roll.value / total.roll.value;
+  const physicalShare = physical.roll.value / total.roll.value;
 
   if (item.weaponELEMENTAL) {
     const elementalInfo: Record<string, StatFilterRoll> = {};
-    if (fireDps.value !== 0)
+    if (fire.roll.value !== 0)
       elementalInfo[ELEMENTAL_TRADE_IDS[ItemIsElementalModifier.Fire]] =
-        shortRollToFilter(fireDps, ctx.searchInRange, item);
-    if (coldDps.value !== 0)
+        shortRollToFilter(fire.roll, ctx.searchInRange, item);
+    if (cold.roll.value !== 0)
       elementalInfo[ELEMENTAL_TRADE_IDS[ItemIsElementalModifier.Cold]] =
-        shortRollToFilter(coldDps, ctx.searchInRange, item);
-    if (lightningDps.value !== 0)
+        shortRollToFilter(cold.roll, ctx.searchInRange, item);
+    if (lightning.roll.value !== 0)
       elementalInfo[ELEMENTAL_TRADE_IDS[ItemIsElementalModifier.Lightning]] =
-        shortRollToFilter(lightningDps, ctx.searchInRange, item);
+        shortRollToFilter(lightning.roll, ctx.searchInRange, item);
     ctx.filters.push(
       propToFilter(
         {
           ref: "Total DPS: #",
           tradeId: "item.total_dps",
-          roll: dps,
-          sources: [eleDmg.sources, physQ20.sources].flat(),
+          roll: total.roll,
+          sources: total.sources,
           disabled: false,
         },
         ctx,
@@ -280,11 +207,10 @@ function weaponProps(ctx: FiltersCreationContext) {
       {
         ref: "Elemental DPS: #",
         tradeId: "item.elemental_dps",
-        roll: edps,
-        sources: eleDmg.sources,
-        disabled: edps.value / dps.value < 0.15,
-        hidden:
-          edps.value / dps.value < 0.15 ? "filters.hide_ele_dps" : undefined,
+        roll: elemental.roll,
+        sources: elemental.sources,
+        disabled: elementalShare < 0.15,
+        hidden: elementalShare < 0.15 ? "filters.hide_ele_dps" : undefined,
         option: {
           value: ItemIsElementalModifier.Any,
         },
@@ -309,13 +235,10 @@ function weaponProps(ctx: FiltersCreationContext) {
         {
           ref: "Physical DPS: #",
           tradeId: "item.physical_dps",
-          roll: pdpsQ20,
-          sources: physQ20.sources,
-          disabled: !isAttackWeapon(item) || pdpsQ20.value / dps.value < 0.67,
-          hidden:
-            pdpsQ20.value / dps.value < 0.67
-              ? "filters.hide_phys_dps"
-              : undefined,
+          roll: physical.roll,
+          sources: physical.sources,
+          disabled: !isAttackWeapon(item) || physicalShare < 0.67,
+          hidden: physicalShare < 0.67 ? "filters.hide_phys_dps" : undefined,
         },
         ctx,
       ),

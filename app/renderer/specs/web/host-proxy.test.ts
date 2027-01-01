@@ -43,7 +43,7 @@ describe("Host.proxy", () => {
     expect(echo.url).toBe("/proxy/www.pathofexile.com/api/trade2/data");
     expect(echo.headers).toEqual({
       "content-type": "application/json",
-      "x-kalandra-proxy": "1",
+      "x-kalandra-proxy": "main",
     });
   });
 
@@ -54,7 +54,19 @@ describe("Host.proxy", () => {
     );
     const echo = (await response.json()) as Echo;
 
-    expect(echo.headers).toEqual({ "x-kalandra-proxy": "1" });
+    expect(echo.headers).toEqual({ "x-kalandra-proxy": "main" });
+  });
+
+  it("names the appraiser in the header for a request of the appraiser", async () => {
+    vi.stubGlobal("window", { fetch: echoFetch });
+    const response = await Host.proxy(
+      "www.pathofexile.com/api/trade2/fetch/abc",
+      undefined,
+      "appraiser",
+    );
+    const echo = (await response.json()) as Echo;
+
+    expect(echo.headers).toEqual({ "x-kalandra-proxy": "appraiser" });
   });
 
   it("takes the host and path as a string, the only input it can forward", () => {

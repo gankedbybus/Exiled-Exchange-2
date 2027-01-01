@@ -43,10 +43,10 @@ background" over the game for a few seconds. [Quick start](/quick-start) shows t
 - Path of Exile 2 language: English, Russian, Portuguese (Brazil), French, German, Spanish, Korean, Traditional
   Chinese or Japanese. Kalandra does not support Thai. Set the same language in Kalandra under Settings, General,
   **Language**.
-- Kalandra does not need administrator rights. If you run Path of Exile 2 as administrator, run Kalandra as
-  administrator too. Windows does not let a program without administrator rights send key presses to one that has
-  them. When Kalandra finds the game window but cannot reach it, it shows the error "Path of Exile 2 is running with
-  administrator rights."
+- Kalandra does not need administrator rights. Run Kalandra and Path of Exile 2 without them. Windows does not let a
+  program without administrator rights send key presses to one that has them. When Kalandra finds the game window but
+  cannot reach it, it shows the error "Path of Exile 2 is running with administrator rights." When both have them, the price
+  check works, but the stash, Ritual and Expedition prices [can fail](/issues#the-stash-ritual-or-expedition-prices-cannot-read-the-screen).
 - Kalandra reads the item text from the clipboard of the computer it runs on. It does not work with GeForce NOW or
   any other cloud gaming service that does not copy the game's clipboard to your computer.
 
@@ -56,8 +56,8 @@ Some parts depend on the operating system:
   the permission, macOS asks you to grant it. Kalandra waits 15 seconds for the permission and starts when you grant
   it. If you do not grant it in that time, Kalandra quits: grant it in System Settings under Privacy & Security,
   Accessibility, then start Kalandra again.
-- **Linux.** If Kalandra does not find the game's log file or config file, enter its path in Settings, General
-  ([Settings](/settings) lists both).
+- **Linux.** See [Linux](/linux) for AppImage startup, X11 / XWayland (default), opt-in native Wayland on KDE
+  Plasma 6, and setting the game's log or config path.
 
 ## Updates
 
@@ -93,10 +93,13 @@ When Kalandra cannot read `config.json` at start, for example because another pr
 the default settings and names the file and the reason in the log and in the banner it shows when it finds the game
 window. It then saves no settings, so your file stays as it was. Restart Kalandra to load your settings again.
 
-When `config.json` is not valid JSON, for example after an edit by hand went wrong, Kalandra renames it to
+When `config.json` is not a valid settings file, for example after an edit by hand went wrong, Kalandra renames it to
 `config-broken-<date and time>.json` in the same folder and starts with the default settings. It never deletes that
-file, and it names it in the log and in the same banner. To get your settings back, quit Kalandra, fix the JSON in
-that file and rename it to `config.json`.
+file, and it names it in the log and in the same banner. The log also says what is wrong with the file. To get your
+settings back, quit Kalandra, fix that file and rename it to `config.json`. When only a part of the settings is missing
+or not valid, Kalandra uses the default of that part, keeps the rest and names the part in the log. Before its next save,
+it copies the file as it was to `config-before-repair-<date and time>.json` in the same folder, names the copy in the log
+and keeps the newest five of these copies.
 
 ## Moving from Exiled Exchange 2
 
@@ -119,9 +122,7 @@ Windows:
 
 1. Download the Windows installer above and install Kalandra.
 2. Start Kalandra.
-3. Start Path of Exile 2, so that the game writes its config file
-   `Documents\My Games\Path of Exile 2\poe2_production_Config.ini`. Kalandra reads that file to learn the game's
-   advanced item descriptions key.
+3. Start Path of Exile 2.
 4. When the notification "Is ready and running in background" appears over the game, quit Path of Exile 2 and
    Kalandra.
 5. Copy the `apt-data` folder from `%APPDATA%\awakened-poe-trade` to `%APPDATA%\kalandra`, replacing the one there if

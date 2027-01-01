@@ -18,20 +18,26 @@
       </div>
     </div>
     <div
+      v-if="showsCredits"
       ref="below"
       :class="[$style.below, { invisible: podiumVisible }]"
       :style="panelStyle"
       :onMouseenter="showPodium"
     >
-      <div
-        class="bg-gray-800 rounded p-1 justify-center text-center w-44 shrink-0 flex items-center"
-      >
-        {{ t("settings.apt_patrons") }}
+      <div class="flex gap-1">
+        <div
+          class="bg-gray-800 rounded p-1 justify-center text-center w-44 shrink-0 flex items-center"
+        >
+          {{ t("settings.apt_patrons") }}
+        </div>
+        <div class="overflow-x-hidden whitespace-nowrap p-1 text-base">
+          <span :class="$style.patronsLine">{{ patronsString[0] }}</span
+          ><br />
+          <span :class="$style.patronsLine">{{ patronsString[1] }}</span>
+        </div>
       </div>
-      <div class="overflow-x-hidden whitespace-nowrap p-1 text-base">
-        <span :class="$style.patronsLine">{{ patronsString[0] }}</span
-        ><br />
-        <span :class="$style.patronsLine">{{ patronsString[1] }}</span>
+      <div class="bg-gray-800 rounded py-1 px-2 mt-1 mx-auto w-fit text-center">
+        {{ t("settings.ee2_thanks") }}
       </div>
     </div>
     <div
@@ -76,7 +82,8 @@
             {{ t("app.quit") }}
           </button>
         </div>
-        <div class="text-gray-100 grow layout-column bg-gray-900">
+        <div class="text-gray-100 grow min-w-0 layout-column bg-gray-900">
+          <UnreadConfigNotice />
           <div
             class="grow overflow-y-auto bg-gray-800 rounded-tl"
             @focusout="leaveField"
@@ -121,6 +128,7 @@ import { APP_PATRONS } from "@/assets/data";
 import { Host } from "@/web/background/IPC";
 import type { Widget, WidgetSpec } from "@/web/overlay/interfaces";
 import AppTitleBar from "@/web/ui/AppTitlebar.vue";
+import UnreadConfigNotice from "./UnreadConfigNotice.vue";
 import SettingsHotkeys from "./hotkeys.vue";
 import SettingsChat from "./chat.vue";
 import SettingsGeneral from "./general.vue";
@@ -139,6 +147,7 @@ import SettingsEstimatedValue from "../price-check/settings-estimated-value.vue"
 import SettingsExpeditionPrices from "../expedition-prices/settings-expedition-prices.vue";
 import SettingsRitualPrices from "../stash-prices/settings-ritual-prices.vue";
 import SettingsStashPrices from "../stash-prices/settings-stash-prices.vue";
+import SettingsSetup from "../setup/settings-setup.vue";
 import { disableWidget, enableWidget, findWidget } from "./utils";
 import { useAutosave } from "./autosave";
 import { settingsDraft } from "./draft";
@@ -165,6 +174,7 @@ const PAGES: Record<SettingsPage, Component> = {
   "stash-prices": SettingsStashPrices,
   "expedition-prices": SettingsExpeditionPrices,
   "ritual-prices": SettingsRitualPrices,
+  "setup": SettingsSetup,
 };
 
 function shuffle<T>(array: T[]): T[] {
@@ -202,12 +212,13 @@ export default defineComponent({
       };
     },
   } satisfies WidgetSpec,
-  components: { AppTitleBar },
+  components: { AppTitleBar, UnreadConfigNotice },
   props: {
     config: {
       type: Object as PropType<Widget>,
       required: true,
     },
+    firstPage: { type: String as PropType<SettingsPage>, default: "hotkeys" },
   },
   setup(props) {
     const wm = injectWidgetManager();
@@ -217,7 +228,7 @@ export default defineComponent({
       props.config.wmWants = "hide";
     }); // Nothing waits for the flag to change
 
-    const selectedComponent = shallowRef<Component>(SettingsHotkeys);
+    const selectedComponent = shallowRef<Component>(PAGES[props.firstPage]);
 
     const podiumVisible = shallowRef(false);
     const patrons = shallowRef<Array<typeof APP_PATRONS>>([]);
@@ -364,6 +375,10 @@ export default defineComponent({
       menuItems,
       selectedComponent,
       configClone,
+      // The box on the About page hides them at once
+      showsCredits: computed(
+        () => (configClone.value ?? AppConfig()).showCredits,
+      ),
       configWidget,
       patrons,
       patronsString: computed(() => {
@@ -457,14 +472,14 @@ function flatJoin<T, J>(arr: T[][], joinEl: () => J) {
 }
 
 .below {
-  @apply bg-gray-900 p-1 rounded gap-1;
+  @apply bg-gray-900 p-1 rounded;
   position: absolute;
   top: 42.5rem;
   left: 0;
   right: 0;
   margin: 0 auto;
   max-width: 50rem;
-  display: var(--settings-below, flex);
+  display: var(--settings-below, block);
 
   &:global {
     animation-name: slideInDown;

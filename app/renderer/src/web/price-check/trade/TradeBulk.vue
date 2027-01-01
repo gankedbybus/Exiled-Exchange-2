@@ -151,17 +151,18 @@
     <template #name>{{ t(":error") }}</template>
     <p>{{ t(":error_detail", [error]) }}</p>
     <template #actions>
-      <error-actions :get-page="getTradePage" @retry="execSearch" />
+      <button class="btn" @click="execSearch">{{ t("Retry") }}</button>
+      <button class="btn" @click="openTradeLink">{{ t("Browser") }}</button>
     </template>
   </ui-error-box>
 </template>
 
 <script lang="ts">
 import { defineComponent, PropType, computed, watch, shallowRef } from "vue";
+import { injectShowBrowser } from "@/web/overlay/injections";
 import { useI18nNs } from "@/web/i18n";
 import UiErrorBox from "@/web/ui/UiErrorBox.vue";
-import { exchangePage } from "./trade-page";
-import ErrorActions from "./ErrorActions.vue";
+import { builtInBrowserLink, exchangePage } from "./trade-page";
 import { priceCheckConfig } from "@/web/price-check/price-check-config";
 import { ItemFilters } from "../filters/interfaces";
 import { ParsedItem } from "@/parser";
@@ -170,10 +171,11 @@ import OnlineFilter from "./OnlineFilter.vue";
 import TradeLinks from "./TradeLinks.vue";
 import { useBulkApi, useShownRows } from "./bulk-api";
 
-const slowdown = artificialSlowdown(0);
+// How long an item shows before a tab sends a request of its own, so items passed quickly send one each
+const itemWait = artificialSlowdown(0);
 
 export default defineComponent({
-  components: { ErrorActions, OnlineFilter, TradeLinks, UiErrorBox },
+  components: { OnlineFilter, TradeLinks, UiErrorBox },
   props: {
     filters: {
       type: Object as PropType<ItemFilters>,
@@ -186,7 +188,9 @@ export default defineComponent({
   },
   setup(props) {
     const widget = computed(() => priceCheckConfig());
-    const { error, result, search } = useBulkApi();
+    const { error, result, search, clear } = useBulkApi();
+
+    const showBrowser = injectShowBrowser();
 
     const useExalts = computed(() => widget.value.coreCurrency === "exalted");
 
@@ -198,7 +202,8 @@ export default defineComponent({
     watch(
       () => props.item,
       (item) => {
-        slowdown.reset(item);
+        clear();
+        itemWait.reset(item);
       },
       { immediate: true },
     );
@@ -206,7 +211,7 @@ export default defineComponent({
     const selectedResults = useShownRows(
       result,
       selectedCurr,
-      slowdown.isReady,
+      itemWait.isReady,
     );
 
     watch(result, () => {
@@ -254,6 +259,13 @@ export default defineComponent({
       },
       showSeller: computed(() => widget.value.showSeller),
       getTradePage,
+      async openTradeLink() {
+        showBrowser(
+          await builtInBrowserLink(
+            exchangePage(props.filters, props.item, ["mirror"]),
+          ),
+        );
+      },
     };
   },
 });

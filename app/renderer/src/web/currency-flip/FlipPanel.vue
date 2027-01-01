@@ -1,25 +1,20 @@
 <template>
   <div :class="$style.panel" :style="style">
-    <div class="mb-1 text-gray-400">{{ t(":title") }}</div>
+    <div class="mb-1 text-gray-400">{{ t(":name") }}</div>
     <div v-if="problem" class="text-orange-300">
-      {{ t(PROBLEMS[problem.text], { key, error: problem.error }) }}
+      {{ t(problem.text, { key, error: problem.error ?? "" }) }}
     </div>
     <template v-if="item">
-      <div class="text-base text-gray-100">{{ item }}</div>
+      <div class="text-base text-gray-100">{{ nameOf(item) }}</div>
       <div
         v-for="rate of rates"
         :key="`${rate.want}/${rate.have}`"
         :class="rate.isFarOff ? 'text-orange-300' : 'text-gray-400'"
       >
-        {{ t(rate.want === item ? ":buy_rate" : ":sell_rate") }}
-        {{ amount(rate.wantAmount) }} {{ short(rate.want) }} :
-        {{ amount(rate.haveAmount) }} {{ short(rate.have) }}
+        {{ t(rateLabel(rate)) }}
+        {{ rate.wantAmount }} {{ short(rate.want) }} : {{ rate.haveAmount }}
+        {{ short(rate.have) }}
         <span v-if="rate.isFarOff">{{ t(":far_off") }}</span>
-      </div>
-      <div v-for="base of baseRates" :key="base.name" class="text-gray-500">
-        1 {{ short(base.name) }} = {{ amount(base.rate) }}
-        {{ short("Chaos Orb") }}
-        {{ t(SOURCES[base.source]) }}
       </div>
       <template v-if="best">
         <div class="mt-2 text-lg" :class="COLORS[best.result]">
@@ -28,7 +23,7 @@
         <div class="text-gray-100">
           <div>{{ t(":spend", [amount(best.stake), short(best.start)]) }}</div>
           <div>
-            {{ t(":buy", [amount(best.stake * best.bought), best.item]) }}
+            {{ t(":buy", [amount(best.stake * best.bought), nameOf(item)]) }}
           </div>
           <div>
             {{ t(":sell", [amount(best.stake * best.sold), short(best.end)]) }}
@@ -38,6 +33,13 @@
               t(":back", [amount(best.stake * best.back), short(best.start)])
             }}
           </div>
+        </div>
+        <div class="text-gray-400">
+          1 {{ short(best.end) }} = {{ amount(best.back / best.sold) }}
+          {{ short(best.start) }}
+          <span v-if="best.baseSource !== 'read'">{{
+            t(SOURCES[best.baseSource])
+          }}</span>
         </div>
         <div :class="COLORS[best.result]">
           {{
@@ -56,7 +58,7 @@
           </div>
         </div>
       </template>
-      <div v-else-if="rates.length" class="mt-2 text-gray-300">
+      <div v-else-if="hasTrade" class="mt-2 text-gray-300">
         {{ t(next.side === "buy" ? ":next_buy" : ":next_sell", next) }}
       </div>
       <div v-else class="mt-2 text-orange-300">
@@ -71,17 +73,21 @@
 
 <script lang="ts">
 import { computed, defineComponent } from "vue";
+import { ITEM_BY_REF } from "@/assets/data";
 import { AppConfig } from "@/web/Config";
+import { flipKeyText } from "@/web/controller/binding-text";
 import { useI18nNs } from "@/web/i18n";
 import { useViewport } from "@/web/screen-reading/viewport";
 import {
   exampleStake,
   type FlipResult,
   flipResult,
+  marginPercent,
   nextTrade,
+  type PairRate,
   type RateSource,
 } from "./flip-math";
-import { type FlipProblem, useCurrencyFlip } from "./use-currency-flip";
+import { useCurrencyFlip } from "./use-currency-flip";
 
 const WIDTH = 300;
 const GAP = 8;
@@ -98,17 +104,9 @@ const RESULTS: Record<FlipResult, string> = {
   "loss": ":loss",
   "check": ":check",
 };
-const SOURCES: Record<RateSource, string> = {
-  read: ":read",
+const SOURCES: Record<Exclude<RateSource, "read">, string> = {
   opposite: ":opposite",
   hourly: ":hourly",
-};
-const PROBLEMS: Record<FlipProblem, string> = {
-  no_exchange: ":no_exchange",
-  no_ratio: ":no_ratio",
-  no_base: ":no_base",
-  windows_only: ":windows_only",
-  failed: ":failed",
 };
 const SHORT: Partial<Record<string, string>> = {
   "Chaos Orb": "chaos",
@@ -116,33 +114,48 @@ const SHORT: Partial<Record<string, string>> = {
   "Exalted Orb": "ex",
 };
 
-const amount = (value: number) => String(Number(value.toPrecision(4)));
+/** Returns an item's name in the language of the game, from its English one. */
+const nameOf = (refName: string) =>
+  ITEM_BY_REF("ITEM", refName)?.at(0)?.name ?? refName;
+const amount = (value: number) =>
+  String(value < 1000 ? Number(value.toPrecision(4)) : Math.round(value));
 
 /** The flips of the item that the last key press read, the best one in full, beside the Currency Exchange. */
 export default defineComponent({
   setup() {
     const { t } = useI18nNs("currency_flip");
-    const { item, rates, baseRates, flips, problem, place } = useCurrencyFlip();
+    const { item, rates, flips, problem, place } = useCurrencyFlip();
     const viewport = useViewport();
+    const isTrade = ({ want, have }: PairRate) =>
+      want === item.value || have === item.value;
+    const key = computed(() => flipKeyText(AppConfig(), t));
 
     return {
       t,
       item,
       rates,
-      baseRates,
       problem,
+      key,
+      nameOf,
+      amount,
       COLORS,
-      PROBLEMS,
-      SOURCES,
       RESULTS,
-      key: computed(() => AppConfig().screenReading.flipKey ?? ""),
+      SOURCES,
+      hasTrade: computed(() => rates.value.some(isTrade)),
+      rateLabel: (rate: PairRate) =>
+        rate.want === item.value
+          ? ":buy_rate"
+          : isTrade(rate)
+            ? ":sell_rate"
+            : ":base_rate",
       next: computed(() => {
-        const { side, currencies } = nextTrade(item.value ?? "", rates.value);
+        const name = item.value ?? "";
+        const { side, currencies } = nextTrade(name, rates.value);
         return {
           side,
-          item: item.value,
-          currencies: currencies.join(" / "),
-          key: AppConfig().screenReading.flipKey,
+          item: nameOf(name),
+          currencies: currencies.map(nameOf).join(" / "),
+          key: key.value,
         };
       }),
       best: computed(() => {
@@ -171,11 +184,12 @@ export default defineComponent({
           top: `${Math.max(GAP, place.value?.top ?? viewport.value.height / 3)}px`,
         };
       }),
-      short: (name: string) => SHORT[name] ?? name,
-      amount,
+      short: (name: string) => SHORT[name] ?? nameOf(name),
       signed: (value: number) => `${value > 0 ? "+" : ""}${amount(value)}`,
-      percent: (margin: number) =>
-        `${margin > 0 ? "+" : ""}${(margin * 100).toFixed(1)}%`,
+      percent: (margin: number) => {
+        const shown = marginPercent(margin);
+        return `${shown > 0 ? "+" : ""}${shown.toFixed(1)}%`;
+      },
     };
   },
 });

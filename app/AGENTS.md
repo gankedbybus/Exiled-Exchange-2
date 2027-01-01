@@ -26,8 +26,7 @@ Never edit, reorder or delete an existing upgrade step: a user can skip any numb
 in order from theirs. When a default leaves `defaultConfig()`, a step that copied it takes a frozen copy of that exact
 default instead, so its result stays the same. A setting that `main` needs also goes through `getConfigForHost()` into
 `HostConfig`. Reasons: [ADR-0003](../docs/dev/adr/ADR-0003-config-survives-updates.md); code:
-[config.md](../docs/dev/modules/config.md). A setting that only this copy has gets no version
-([ADR-0017](../docs/dev/adr/ADR-0017-currency-flip.md)).
+[config.md](../docs/dev/modules/config.md).
 
 ## Architecture rules
 
@@ -37,17 +36,22 @@ default instead, so its result stays the same. A setting that `main` needs also 
   picture of the game window per key press, as the game's rules say ([ADR-0013](../docs/dev/adr/ADR-0013-game-capture.md)).
 - **The boundary is [app/ipc/types.ts](ipc/types.ts).** The two processes talk only through `IpcEvent` messages on the
   `/events` WebSocket and the `/config`, `/uploads` and `/proxy` HTTP routes of `app/main/src/server.ts`. A route
-  listens on `httpRoutes`, behind its Host and Origin check
+  listens on `httpRoutes`, behind its check of Host, Origin and the key of the run, and the page sends each request to it
+  through `app/renderer/src/web/background/own-server.ts`, which adds the key in a browser
   ([ADR-0009](../docs/dev/adr/ADR-0009-local-server-accepts-only-its-own-page.md)). An event name states its direction
   (`CLIENT->MAIN::save-config`). A new message starts as a new member of the `IpcEvent` union, then gets its sender
-  and its handler ([ADR-0004](../docs/dev/adr/ADR-0004-process-boundary.md)).
+  and its handler ([ADR-0004](../docs/dev/adr/ADR-0004-process-boundary.md)). A message of a page also gets a reader in
+  `app/main/src/client-events.ts`, which checks its payload before any handler runs ([ipc.md](../docs/dev/modules/ipc.md#invariants)).
 - **Other hosts are reached only through the proxy, except the item icons on `web.poecdn.com`.** The renderer requests
   `/proxy/<host>/...`, and `app/main/src/proxy.ts` forwards only to the hosts in `PROXY_HOSTS`. Adding a host is a
-  deliberate change to that list. The official trade site bans clients that exceed its rate limits, so every search,
-  fetch and exchange request goes through the `RateLimiter` sets in
-  `app/renderer/src/web/price-check/trade/common.ts`
-  ([ADR-0005](../docs/dev/adr/ADR-0005-proxy-hosts-and-trade-rate-limits.md)). Only the stash prices search
-  without a key press, within the user's budget ([ADR-0012](../docs/dev/adr/ADR-0012-background-trade-searches.md)).
+  deliberate change to that list. Main itself requests only Kalandra's website, for the user's account
+  ([ADR-0020](../docs/dev/adr/ADR-0020-sign-in-through-the-website.md)). The official trade site bans clients that exceed its rate limits, so every search,
+  fetch and exchange request goes through `sendTradeRequest()` in
+  `app/renderer/src/web/price-check/trade/trade-route.ts`, which waits on its `RateLimiter` sets
+  ([ADR-0005](../docs/dev/adr/ADR-0005-proxy-hosts-and-trade-rate-limits.md)). No search
+  starts without a key press or a click of the user ([ADR-0012](../docs/dev/adr/ADR-0012-background-trade-searches.md)),
+  except in `appraiser/`, which nothing else may depend on
+  ([ADR-0018](../docs/dev/adr/ADR-0018-appraiser-can-be-removed.md)).
 - **Prices come from Kalandra's price service.** `app/renderer/src/web/background/Prices.ts` reads its files and
   searches their raw text, so follow [services/AGENTS.md](../services/AGENTS.md#prices) before changing how.
 - **Widgets register in one place.** A widget is a Vue component with a static `widget: WidgetSpec`, added by one

@@ -12,6 +12,7 @@ import { registry } from "@/web/overlay/widget-registry";
 import type { ItemCheckWidget } from "@/web/item-check/widget";
 import type { MapCheckStat } from "@/web/map-check/common";
 import { present } from "@specs/present";
+import { findWidget } from "@/web/settings/utils";
 import type { StashSearchWidget } from "@/web/stash-search/widget";
 import type { ColumnOpts, LibraryWidget } from "@/web/library/widget";
 import type { LibraryWidgetWithModOptions } from "@/web/library/saved-mod-options";
@@ -151,7 +152,6 @@ function keysWithoutStep(config: Config) {
     language: config.language,
     restoreClipboard: config.restoreClipboard,
     clientLog: config.clientLog,
-    gameConfig: config.gameConfig,
     craftOfExileKey: field(widget("item-check"), "craftOfExileKey"),
     ocrGemsKey: field(widget("item-search"), "ocrGemsKey"),
   };
@@ -277,6 +277,9 @@ describe("upgradeConfig", () => {
     const changed = asSaved(
       changeEverySetting(asSaved(actual.defaultConfig())) as Config,
     );
+    // The < 75 step hides the panel that the stash prices no longer have
+    const { wmWants, wmFlags } = stashPricesOf(actual.defaultConfig());
+    Object.assign(stashPricesOf(changed), { wmWants, wmFlags });
     const config = asSaved(changed);
     config.configVersion = 37;
 
@@ -639,25 +642,21 @@ describe("upgradeConfig", () => {
     });
   });
 
-  it("adds the capture and the grid correction to the stash prices widget of a version 45 config", () => {
+  it("adds the grid correction to the stash prices widget of a version 45 config", () => {
     const expected = asSaved(actual.defaultConfig());
     const config = asSaved(expected);
     config.configVersion = 45;
-    for (const key of ["captureEnabled", "gridCorrection"]) {
-      Reflect.deleteProperty(stashPricesOf(config), key);
-    }
+    Reflect.deleteProperty(stashPricesOf(config), "gridCorrection");
 
     expect(upgrade(config)).toEqual(expected);
     expect(stashPricesOf(expected)).toMatchObject({
-      captureEnabled: true,
       gridCorrection: { unit: "px", left: 0, top: 0, cell: 0 },
     });
   });
 
-  it("keeps the capture and the grid correction a version 45 config has", () => {
+  it("keeps the grid correction a version 45 config has", () => {
     const expected = asSaved(actual.defaultConfig());
     Object.assign(stashPricesOf(expected), {
-      captureEnabled: false,
       gridCorrection: { unit: "%", left: 0.5, top: -1, cell: 0.1 },
     });
     const config = asSaved(expected);
@@ -702,74 +701,6 @@ describe("upgradeConfig", () => {
     expect(upgrade(config)).toEqual(expected);
   });
 
-  it("adds the quad tab setting, off, to the stash prices widget of a version 49 config", () => {
-    const expected = asSaved(actual.defaultConfig());
-    const config = asSaved(expected);
-    config.configVersion = 49;
-    Reflect.deleteProperty(stashPricesOf(config), "quadTab");
-
-    expect(upgrade(config)).toEqual(expected);
-    expect(stashPricesOf(expected).quadTab).toBe(false);
-  });
-
-  it("adds the place of the tab, in a folder with the usual layout, to a version 63 config with stash prices", () => {
-    const expected = asSaved(actual.defaultConfig());
-    Object.assign(stashPricesOf(expected), { enabled: true, folderTab: true });
-    expected.priceOverlay = true;
-    const config = asSaved(expected);
-    config.configVersion = 63;
-    Reflect.deleteProperty(stashPricesOf(config), "folderTab");
-    Reflect.deleteProperty(stashPricesOf(config), "controllerLayout");
-
-    expect(upgrade(config)).toEqual(expected);
-    expect(stashPricesOf(expected)).toMatchObject({
-      folderTab: true,
-      controllerLayout: false,
-    });
-  });
-
-  it.each<[string, Partial<StashPricesWidget>, boolean]>([
-    ["off", {}, false],
-    ["on", { enabled: true }, true],
-    [
-      "off and a grid the user placed",
-      { gridCorrection: { unit: "px", left: 0, top: -50, cell: 0 } },
-      true,
-    ],
-  ])(
-    "changes the folder default in a version 64 config with stash prices %s",
-    (_, settings, folderTab) => {
-      const expected = asSaved(actual.defaultConfig());
-      Object.assign(stashPricesOf(expected), { ...settings, folderTab });
-      const config = asSaved(expected);
-      config.configVersion = 64;
-      stashPricesOf(config).folderTab = true;
-
-      expect(upgrade(config)).toEqual(expected);
-    },
-  );
-
-  it("keeps the place of the tab a version 63 config has", () => {
-    const expected = asSaved(actual.defaultConfig());
-    Object.assign(stashPricesOf(expected), {
-      folderTab: false,
-      controllerLayout: true,
-    });
-    const config = asSaved(expected);
-    config.configVersion = 63;
-
-    expect(upgrade(config)).toEqual(expected);
-  });
-
-  it("keeps the quad tab setting a version 49 config has", () => {
-    const expected = asSaved(actual.defaultConfig());
-    stashPricesOf(expected).quadTab = true;
-    const config = asSaved(expected);
-    config.configVersion = 49;
-
-    expect(upgrade(config)).toEqual(expected);
-  });
-
   it.each<[string, (config: Config) => void, string | null]>([
     ["F6 without a key", () => {}, "F6"],
     [
@@ -806,27 +737,13 @@ describe("upgradeConfig", () => {
 
       expect(upgraded.screenReading).toEqual({
         key,
+        flipKey: "F7",
         hideStashNote: false,
         hideRemnantNote: false,
         showButton: true,
         buttonOnRight: false,
-        flipKey: "F7",
       });
       expect(stashPricesOf(upgraded)).not.toHaveProperty("toggleKey");
-    },
-  );
-
-  it.each([
-    ["F7 when nothing uses it", undefined, "F6", "F7"],
-    ["none when F7 is taken", undefined, "F7", null],
-    ["the one the user set", "F10", "F6", "F10"],
-    ["none after the user removed it", null, "F6", null],
-  ])(
-    "gives a config of the current version a flip hotkey: %s",
-    (_, saved, key, flipKey) => {
-      const config = asSaved(actual.defaultConfig());
-      Object.assign(config.screenReading, { key, flipKey: saved });
-      expect(upgrade(asSaved(config)).screenReading.flipKey).toBe(flipKey);
     },
   );
 
@@ -883,11 +800,11 @@ describe("upgradeConfig", () => {
     });
     expect(upgraded.screenReading).toEqual({
       key: "F9",
+      flipKey: "F7",
       hideStashNote: true,
       hideRemnantNote: false,
       showButton: true,
       buttonOnRight: false,
-      flipKey: "F7",
     });
   });
 
@@ -905,6 +822,82 @@ describe("upgradeConfig", () => {
     },
   );
 
+  it.each<[string, (config: Config) => void, string | null]>([
+    ["F7", () => {}, "F7"],
+    [
+      "none when a chat command has F7",
+      (config) => {
+        config.commands[0].hotkey = "F7";
+      },
+      null,
+    ],
+    [
+      "none when the prices have F7",
+      (config) => {
+        config.screenReading.key = "F7";
+      },
+      null,
+    ],
+    [
+      "none when a widget has F7",
+      (config) => {
+        const itemCheck = findWidget<ItemCheckWidget>("item-check", config);
+        Object.assign(present(itemCheck), { hotkey: "F7" });
+      },
+      null,
+    ],
+    [
+      "F7 beside a key that only contains it",
+      (config) => {
+        config.commands[0].hotkey = "Ctrl + F7";
+      },
+      "F7",
+    ],
+    [
+      "the one it has",
+      (config) => {
+        config.screenReading.flipKey = "F10";
+      },
+      "F10",
+    ],
+  ])(
+    "gives a version 81 config the hotkey of a currency flip: %s",
+    (_, change, flipKey) => {
+      const config = asSaved(actual.defaultConfig());
+      config.configVersion = 81;
+      Reflect.deleteProperty(config.screenReading, "flipKey");
+      change(config);
+
+      const upgraded = upgrade(config);
+
+      expect(upgraded.screenReading.flipKey).toBe(flipKey);
+      expect(upgraded.configVersion).toBe(actual.defaultConfig().configVersion);
+    },
+  );
+
+  it.each([
+    [undefined, false],
+    [true, true],
+  ])(
+    "opens the guided setup once for a version 83 config: %s",
+    (saved, expected) => {
+      const config = asSaved(actual.defaultConfig());
+      config.configVersion = 83;
+      Reflect.deleteProperty(config, "setupShown");
+      if (saved !== undefined) config.setupShown = saved;
+
+      const upgraded = upgrade(config);
+
+      expect(upgraded.setupShown).toBe(expected);
+      expect(upgraded.configVersion).toBe(actual.defaultConfig().configVersion);
+    },
+  );
+
+  it("uses F7 for nothing else in a new config", () => {
+    const text = JSON.stringify(actual.defaultConfig());
+    expect(text.split('"F7"')).toHaveLength(2);
+  });
+
   it("removes the hotkey that searched every gem, with its buttons, from a version 57 config", () => {
     const expected = asSaved(actual.defaultConfig());
     const config = asSaved(expected);
@@ -913,14 +906,6 @@ describe("upgradeConfig", () => {
     Object.assign(config.controller.bindings, { "search-rewards": [6] });
 
     expect(upgrade(config)).toEqual(expected);
-  });
-
-  it("leaves the alternative price checking off in a version 55 config", () => {
-    const config = asSaved(actual.defaultConfig());
-    config.configVersion = 55;
-    Reflect.deleteProperty(config, "alternativePricing");
-
-    expect(upgrade(config).alternativePricing).toBe(false);
   });
 
   it("leaves the Ritual prices off in a version 58 config", () => {
@@ -1040,22 +1025,201 @@ describe("upgradeConfig", () => {
   );
 
   it.each([
-    [false, undefined, 144],
-    [true, undefined, 576],
-    [true, 0, 0],
-  ])(
-    "sets the most items to price of a version 72 config: quad tab %s, saved %s, result %s",
-    (quadTab, saved, maxItems) => {
+    [{}, { theme: "slate", fontFamily: "fontin" }],
+    [
+      { theme: "ember", fontFamily: "exo2" },
+      { theme: "ember", fontFamily: "exo2" },
+    ],
+  ])("keeps the look of a version 84 config with %o", (saved, expected) => {
+    const config = asSaved(actual.defaultConfig());
+    Reflect.deleteProperty(config, "theme");
+    Reflect.deleteProperty(config, "fontFamily");
+    Object.assign(config, saved, { configVersion: 84 });
+
+    expect(upgrade(config)).toMatchObject(expected);
+  });
+
+  it.each([undefined, false])(
+    "shows the credits to a version 80 config, and keeps them at %s",
+    (saved) => {
       const config = asSaved(actual.defaultConfig());
-      expect(stashPricesOf(config).maxItems).toBe(144);
-      Object.assign(stashPricesOf(config), { quadTab, maxItems: saved });
-      config.configVersion = 72;
+      expect(config.showCredits).toBe(true);
+      Object.assign(config, { showCredits: saved, configVersion: 80 });
+
+      expect(upgrade(asSaved(config)).showCredits).toBe(saved ?? true);
+    },
+  );
+
+  it.each([undefined, true])(
+    "leaves the new trade site off in a version 78 config, and keeps it at %s",
+    (saved) => {
+      const config = asSaved(actual.defaultConfig());
+      expect(config.newTradeSite).toBe(false);
+      Object.assign(config, { newTradeSite: saved, configVersion: 78 });
+
+      expect(upgrade(asSaved(config)).newTradeSite).toBe(saved ?? false);
+    },
+  );
+
+  it.each([
+    [undefined, undefined],
+    [true, 12],
+  ])(
+    "leaves the prices of the account off in a version 79 config, and keeps %s and %s",
+    (savedPrices, savedPriceHours) => {
+      const config = asSaved(actual.defaultConfig());
+      const defaults = { savedPrices: false, savedPriceHours: 6 };
+      expect(priceCheckOf(config)).toMatchObject(defaults);
+      Object.assign(priceCheckOf(config), { savedPrices, savedPriceHours });
+      config.configVersion = 79;
+
+      const { savedPrices: isOn, savedPriceHours: hours } = priceCheckOf(
+        upgrade(asSaved(config)),
+      );
+      expect([isOn, hours]).toEqual([
+        savedPrices ?? false,
+        savedPriceHours ?? 6,
+      ]);
+    },
+  );
+
+  it.each([undefined, false])(
+    "turns on the browser link in a version 77 config, and keeps it at %s",
+    (saved) => {
+      const config = asSaved(actual.defaultConfig());
+      expect(priceCheckOf(config).browserLink).toBe(true);
+      Object.assign(priceCheckOf(config), { browserLink: saved });
+      config.configVersion = 77;
 
       const upgraded = upgrade(asSaved(config));
 
-      expect(stashPricesOf(upgraded).maxItems).toBe(maxItems);
+      expect(priceCheckOf(upgraded).browserLink).toBe(saved ?? true);
     },
   );
+
+  it.each([undefined, true])(
+    "leaves the DPS range of weapons off in a version 85 config, and keeps it at %s",
+    (saved) => {
+      const config = asSaved(actual.defaultConfig());
+      expect(priceCheckOf(config).showDpsRange).toBe(false);
+      Object.assign(priceCheckOf(config), { showDpsRange: saved });
+      config.configVersion = 85;
+
+      const upgraded = upgrade(asSaved(config));
+
+      expect(priceCheckOf(upgraded).showDpsRange).toBe(saved ?? false);
+    },
+  );
+
+  const withoutAppraiser = ({ widgets }: Config) =>
+    widgets.filter((widget) => widget.wmType !== "appraiser");
+
+  /** Returns a config of version 74 with the settings of the automatic searches. */
+  function withListings(settings: object): Config {
+    const config = asSaved(actual.defaultConfig());
+    config.configVersion = 74;
+    config.widgets = withoutAppraiser(config);
+    Object.assign(config, { alternativePricing: false, priceOverlay: true });
+    Object.assign(stashPricesOf(config), {
+      enabled: true,
+      wmWants: "show",
+      wmFlags: ["invisible-on-blur"],
+      tabName: "dump",
+      quadTab: true,
+      folderTab: true,
+      controllerLayout: true,
+      intervalMinutes: 5,
+      searchBudget: 600,
+      maxItems: 0,
+      captureEnabled: true,
+      gridCorrection: { unit: "%", left: 1, top: 2, cell: 0.5 },
+      highlightTrash: false,
+      trashThreshold: { amount: 5, currency: "exalted" },
+      ...settings,
+    });
+    return config;
+  }
+
+  it.each([true, false])(
+    "removes the settings of the automatic searches from a version 74 config, and keeps the rest, with the picture of the tab on: %s",
+    (captureEnabled) => {
+      const expected = asSaved(actual.defaultConfig());
+      expected.priceOverlay = true;
+      Object.assign(stashPricesOf(expected), {
+        enabled: true,
+        gridCorrection: { unit: "%", left: 1, top: 2, cell: 0.5 },
+        highlightTrash: false,
+        trashThreshold: { amount: 5, currency: "exalted" },
+      });
+
+      const upgraded = upgrade(withListings({ captureEnabled }));
+      expect({
+        ...upgraded,
+        widgets: withoutAppraiser(upgraded),
+      }).toStrictEqual({ ...expected, widgets: withoutAppraiser(expected) });
+    },
+  );
+
+  it("removes the settings of the tab from a version 75 config", () => {
+    const expected = asSaved(actual.defaultConfig());
+    stashPricesOf(expected).enabled = true;
+    const config = asSaved(expected);
+    config.configVersion = 75;
+    Object.assign(stashPricesOf(config), {
+      tabName: "dump",
+      quadTab: true,
+      folderTab: true,
+      controllerLayout: true,
+    });
+
+    expect(upgrade(config)).toStrictEqual(expected);
+  });
+
+  const appraiserOf = (config: Config) =>
+    present(config.widgets.find((w) => w.wmType === "appraiser"));
+
+  it("moves the settings of the searches from a version 74 config to the appraiser", () => {
+    expect(appraiserOf(upgrade(withListings({})))).toEqual({
+      ...appraiserOf(asSaved(actual.defaultConfig())),
+      tabName: "dump",
+      quadTab: true,
+      folderTab: true,
+      controllerLayout: true,
+      intervalMinutes: 5,
+      searchBudget: 600,
+      maxItems: 0,
+    });
+  });
+
+  it.each([true, false])(
+    "leaves the appraiser off only when the user chose the clicks: %s, also with the price overlay off",
+    (alternativePricing) => {
+      const config = Object.assign(withListings({}), {
+        alternativePricing,
+        priceOverlay: false,
+      });
+      expect(appraiserOf(upgrade(config))).toMatchObject({
+        enabled: !alternativePricing,
+        tabName: "dump",
+      });
+    },
+  );
+
+  it("adds the appraiser to a version 76 config", () => {
+    const expected = asSaved(actual.defaultConfig());
+    const config = asSaved(expected);
+    config.configVersion = 76;
+    config.widgets = config.widgets.filter(
+      (widget) => widget.wmType !== "appraiser",
+    );
+
+    const upgraded = upgrade(config);
+    expect(upgraded).toStrictEqual(expected);
+    expect(upgraded.widgets.at(-1)).toMatchObject({
+      wmType: "appraiser",
+      enabled: true,
+    });
+  });
 
   it("puts the button on the left in a version 61 config, and keeps its other settings", () => {
     const config = asSaved(actual.defaultConfig());
@@ -1108,7 +1272,6 @@ describe("upgradeConfig", () => {
     "removes the setting of the referral code, which the app no longer shows, from a version %i config",
     (version) => {
       const expected = asSaved(actual.defaultConfig());
-      stashPricesOf(expected).folderTab = false;
       const config = { ...asSaved(expected), showReferral: false };
       config.configVersion = version;
 
@@ -1116,12 +1279,22 @@ describe("upgradeConfig", () => {
     },
   );
 
+  it.each([38, 73])(
+    "removes the path of the game's config file, which the app no longer reads, from a version %i config",
+    (version) => {
+      const saved = asSaved(actual.defaultConfig());
+      const config = { ...saved, gameConfig: "D:/poe2_production_Config.ini" };
+      config.configVersion = version;
+
+      expect(upgrade(config)).not.toHaveProperty("gameConfig");
+    },
+  );
+
   it("keeps the stash prices widget of a version 44 config and adds no second one", () => {
     const expected = asSaved(actual.defaultConfig());
     Object.assign(stashPricesOf(expected), {
       enabled: true,
-      tabName: "dump",
-      wmFlags: ["invisible-on-blur"],
+      highlightTrash: false,
     });
     const config = asSaved(expected);
     config.configVersion = 44;
@@ -1253,6 +1426,18 @@ describe("initConfig", () => {
     },
   );
 
+  it("loads a config with a language without data, a null widget and a padded window title", async () => {
+    const saved = Object.assign(asSaved(actual.defaultConfig()), {
+      language: "th",
+      windowTitle: " Path of Exile 2 ",
+    });
+    Object.assign(saved, { widgets: [null, ...saved.widgets] });
+
+    const { loaded } = await load(saved);
+
+    expect(loaded).toEqual(asSaved(actual.defaultConfig()));
+  });
+
   // The < 4 step, most later ones and the code that runs on every load read the price check
   it.each([...VERSIONS, CURRENT])(
     "adds the default price check widget to a version %i config without one, and logs it",
@@ -1359,19 +1544,42 @@ describe("initConfig", () => {
   });
 
   // defaultConfig() has no map check widget, which the steps below version 7 read
-  it("still stops at a version 2 config without a map check widget", async () => {
+  it("gives a version 2 config without a map check widget an item check without a mark", async () => {
     const config = readSaved(2);
     config.widgets = config.widgets.filter((w) => w.wmType !== "map-check");
 
-    await expect(load(config)).rejects.toThrow(TypeError);
+    const { loaded, warnings } = await load(config);
+
+    expect(warnings).toEqual([
+      "[config] Added the default widgets that the saved config lacks: map-check",
+    ]);
+    expect(marksOf(loaded)).toEqual([]);
+    expect(singleWidgetsNotOnce(loaded)).toEqual([]);
+    expect(configShapeDifferences(loaded, actual.defaultConfig())).toEqual([]);
   });
 
-  // defaultConfig() has no Delve grid widget, which the < 16 step reads
-  it("still stops at a version 15 config without a Delve grid widget", async () => {
-    const config = readSaved(16);
-    config.configVersion = 15;
-    config.widgets = config.widgets.filter((w) => w.wmType !== "delve-grid");
+  // defaultConfig() has no Delve grid widget, which the < 16 step reads and the < 41 step removes
+  it.each([3, 6, 15])(
+    "loads a version %i config without a Delve grid widget as one that has it",
+    async (version) => {
+      const config = readSaved(version === 15 ? 16 : 2);
+      if (version !== 15) runSteps(config, version);
+      config.configVersion = version;
+      const without = asSaved(config);
+      without.widgets = without.widgets.filter(
+        (w) => w.wmType !== "delve-grid",
+      );
+      const withoutIds = ({ widgets, ...rest }: Config) => ({
+        ...rest,
+        widgets: widgets.map((widget) => ({ ...widget, wmId: 0 })),
+      });
 
-    await expect(load(config)).rejects.toThrow(TypeError);
-  });
+      const { loaded, warnings } = await load(without);
+
+      expect(warnings).toEqual([
+        "[config] Added the default widgets that the saved config lacks: delve-grid",
+      ]);
+      expect(withoutIds(loaded)).toEqual(withoutIds(upgrade(config)));
+    },
+  );
 });

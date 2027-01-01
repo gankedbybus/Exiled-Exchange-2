@@ -9,16 +9,19 @@ import {
   it,
   vi,
 } from "vitest";
+import type { AccountState } from "../../ipc/account";
 import type { IpcEvent, UpdateInfo } from "../../ipc/types";
 import { Logger } from "../src/RemoteLogger";
 import {
   onEventAnyClient,
+  runKey,
   sendEventTo,
   server,
   startServer,
 } from "../src/server";
 import { SETTINGS_EVENTS } from "../../ipc/settings-window";
 import { FakeServer } from "./fake-server";
+import { keyOfWindows } from "./fake-headers";
 import { EventClient } from "./request";
 
 vi.mock("electron", async () => {
@@ -30,20 +33,35 @@ vi.mock("electron", async () => {
 });
 
 const OVERLAY_USER_AGENT =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) kalandra/1.2.3 Chrome/138.0.7204.235 Electron/37.4.0 Safari/537.36";
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) kalandra/1.2.3 Chrome/138.0.7204.235 Electron/37.4.0 Safari/537.36 kalandra-overlay";
 
 const logger = new Logger(new FakeServer());
 const overlay = { focus: { game: false, overlay: false } };
+const browserLink = {
+  state: { isConnected: true, isSignedIn: false, isAppSignedIn: false },
+};
+const account: { state: AccountState } = { state: { status: "waiting" } };
+const builtInBrowser = { state: { isLeft: true } };
 const opened: EventClient[] = [];
 const usedRecentlyWaiters: Array<(isOverlay: boolean) => void> = [];
 let port = 0;
+/** The key of the run. */
+let key = "";
 
 beforeAll(async () => {
   logger.write("info [test] an entry written before the page connects");
   const updater: { info: UpdateInfo } = {
     info: { state: "update-not-available", checkedAt: 1 },
   };
-  ({ port } = await startServer(updater, logger, overlay));
+  ({ port } = await startServer(
+    updater,
+    logger,
+    overlay,
+    browserLink,
+    account,
+    builtInBrowser,
+  ));
+  key = keyOfWindows(runKey);
   onEventAnyClient("CLIENT->MAIN::used-recently", (e) => {
     for (const resolve of usedRecentlyWaiters.splice(0)) resolve(e.isOverlay);
   });
@@ -59,13 +77,16 @@ afterAll(() => {
   fs.rmSync(app.getPath("userData"), { recursive: true, force: true });
 });
 
-// Opens a client and reads the three events main sends to each new client
+// Opens a client and reads the six events main sends to each new client
 async function connect(
   userAgent?: string,
   urlPath?: string,
 ): Promise<EventClient> {
-  const client = await EventClient.open(port, userAgent, urlPath);
+  const client = await EventClient.open(port, key, userAgent, urlPath);
   opened.push(client);
+  await client.next();
+  await client.next();
+  await client.next();
   await client.next();
   await client.next();
   await client.next();
@@ -85,9 +106,9 @@ const action = (target: string): IpcEvent => ({
 });
 
 describe("a new /events client", () => {
-  it("receives main's log history, then the updater state, then the focus current when it connects", async () => {
+  it("receives main's log history, then the updater state, the browser link, the account, the data of the built-in browser and the focus current when it connects", async () => {
     overlay.focus = { game: true, overlay: false };
-    const client = await EventClient.open(port);
+    const client = await EventClient.open(port, key);
     opened.push(client);
 
     expect(await client.next()).toEqual({
@@ -100,6 +121,18 @@ describe("a new /events client", () => {
     expect(await client.next()).toEqual({
       name: "MAIN->CLIENT::updater-state",
       payload: { state: "update-not-available", checkedAt: 1 },
+    });
+    expect(await client.next()).toEqual({
+      name: "MAIN->CLIENT::browser-link",
+      payload: browserLink.state,
+    });
+    expect(await client.next()).toEqual({
+      name: "MAIN->CLIENT::account",
+      payload: account.state,
+    });
+    expect(await client.next()).toEqual({
+      name: "MAIN->CLIENT::built-in-browser-data",
+      payload: builtInBrowser.state,
     });
     expect(await client.next()).toEqual({
       name: "MAIN->OVERLAY::focus-change",

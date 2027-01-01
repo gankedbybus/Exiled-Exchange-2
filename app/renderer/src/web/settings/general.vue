@@ -47,6 +47,22 @@
       </div>
     </div>
     <div class="mb-4">
+      <div class="flex-1 mb-1">{{ t(":font") }}</div>
+      <select v-model="fontFamily" class="p-1 rounded bg-gray-700">
+        <option v-for="font of FONTS" :key="font" :value="font">
+          {{ t(`settings.font_${font}`) }}
+        </option>
+      </select>
+    </div>
+    <div class="mb-4">
+      <div class="flex-1 mb-1">{{ t(":theme") }}</div>
+      <select v-model="theme" class="p-1 rounded bg-gray-700">
+        <option v-for="name of THEMES" :key="name" :value="name">
+          {{ t(`settings.theme_${name}`) }}
+        </option>
+      </select>
+    </div>
+    <div class="mb-4">
       <div class="flex-1 mb-1">
         {{ t(":window_title") }}
         <span class="bg-gray-200 text-gray-900 rounded px-1">{{
@@ -58,7 +74,7 @@
         class="rounded bg-gray-900 px-1 block w-full mb-1 font-poe"
       />
     </div>
-    <div class="mb-2">
+    <div class="mb-4">
       <div class="flex-1 mb-1">{{ t(":poe_log_file") }}</div>
       <input
         v-model.trim="clientLog"
@@ -66,17 +82,12 @@
         placeholder="...?/Grinding Gear Games/Path of Exile 2/logs/Client.txt"
       />
     </div>
-    <div class="mb-4">
-      <div class="flex-1 mb-1">{{ t(":poe_cfg_file") }}</div>
-      <input
-        v-model.trim="gameConfig"
-        class="rounded bg-gray-900 px-1 block w-full font-sans"
-        placeholder="...?/My Games/Path of Exile 2/poe2_production_Config.ini"
-      />
-    </div>
     <ui-checkbox class="mb-1" v-model="readClientLog">{{
       t(":read_client_log")
     }}</ui-checkbox>
+    <div v-if="isLogMissing" class="italic text-orange-400 mb-1">
+      {{ t(":client_log_missing") }}
+    </div>
     <div class="italic text-gray-500 mb-4">
       {{ t(":client_log_explain") }}
     </div>
@@ -140,13 +151,17 @@ import UiRadio from "@/web/ui/UiRadio.vue";
 import UiCheckbox from "@/web/ui/UiCheckbox.vue";
 import ImportSettings from "./ImportSettings.vue";
 import { Host } from "@/web/background/IPC";
+import type { Config } from "@/web/Config";
 import type { LibraryWidget } from "@/web/library/widget";
 import type { WidgetMenu } from "@/web/overlay/widgets";
 import { configModelValue, configProp, requireWidget } from "./utils";
 import { fontSizeFromInput, MAX_FONT_SIZE, MIN_FONT_SIZE } from "./font-size";
-import { settingsDraft } from "./draft";
+import { FONTS, THEMES } from "./appearance";
+import { type PreviewKey, settingsDraft } from "./draft";
+import { foundLogProblem } from "@/web/screen-reading/log-problem";
 import { readLogModel } from "@/web/screen-reading/price-overlay";
 import { tradeHost } from "@/web/trade-host";
+import { pathModel } from "@/web/typed-values";
 
 export default defineComponent({
   name: "settings.general",
@@ -155,8 +170,20 @@ export default defineComponent({
   setup(props) {
     const { t } = useI18nNs("settings");
 
+    function previewModel<K extends PreviewKey>(key: K) {
+      return computed<Config[K]>({
+        get: () => props.config[key],
+        set(value) {
+          props.config[key] = value;
+          settingsDraft.preview(key, value);
+        },
+      });
+    }
+
     return {
       t,
+      FONTS,
+      THEMES,
       MIN_FONT_SIZE,
       MAX_FONT_SIZE,
       setFontSize(e: Event) {
@@ -175,8 +202,7 @@ export default defineComponent({
         () => props.config,
         "overlayBackground",
       ),
-      clientLog: configModelValue(() => props.config, "clientLog"),
-      gameConfig: configModelValue(() => props.config, "gameConfig"),
+      clientLog: pathModel(() => props.config, "clientLog"),
       language: computed<typeof props.config.language>({
         get() {
           return props.config.language;
@@ -192,15 +218,9 @@ export default defineComponent({
       tradeUrl: computed(() =>
         tradeHost(props.config.language, props.config.realm),
       ),
-      preferredTradeSite: computed<typeof props.config.preferredTradeSite>({
-        get() {
-          return props.config.preferredTradeSite;
-        },
-        set(value) {
-          props.config.preferredTradeSite = value;
-          settingsDraft.preview("preferredTradeSite", value);
-        },
-      }),
+      preferredTradeSite: previewModel("preferredTradeSite"),
+      theme: previewModel("theme"),
+      fontFamily: previewModel("fontFamily"),
 
       realm: configModelValue(() => props.config, "realm"),
       showAttachNotification: configModelValue(
@@ -239,6 +259,9 @@ export default defineComponent({
             .libraryOutputPath || Host.csvFolder.value,
       ),
       readClientLog: readLogModel(() => props.config),
+      isLogMissing: computed(
+        () => foundLogProblem(props.config) === "not-found",
+      ),
     };
   },
 });

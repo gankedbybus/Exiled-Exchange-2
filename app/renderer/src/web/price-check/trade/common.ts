@@ -64,11 +64,15 @@ export function exchangeListingType(
   return type === "securable" || type === "available" ? "online" : type;
 }
 
-export const RATE_LIMIT_RULES = {
+/** Returns the limits before the trade site's first answer, which replaces them. */
+export const startLimits = () => ({
   SEARCH: shallowReactive(new Set([new RateLimiter(1, 5)])),
   EXCHANGE: shallowReactive(new Set([new RateLimiter(1, 5)])),
   FETCH: shallowReactive(new Set([new RateLimiter(1, 5)])),
-};
+});
+
+/** The limits of the app's own requests. `trade-route.ts` has those of the requests through the browser. */
+export const RATE_LIMIT_RULES = startLimits();
 
 interface ServerLimit {
   max: number;
@@ -79,6 +83,10 @@ interface ServerLimit {
 
 // A rule name becomes part of a header name, and Headers.get throws on an invalid name
 const RULE_NAME = /^[\w-]+$/;
+/** The site's largest rule on 2026-12-28 was 60 requests. A limiter keeps a timer for each one. */
+const MOST_REQUESTS = 10_000;
+/** A day. A timer of over 24.8 days ends at once, which would end a block of that length at once. */
+const LONGEST_SECONDS = 24 * 60 * 60;
 
 // Every response repeats a header problem, so main's log gets each problem once per run
 const problemsSentToMain = new Set<string>();
@@ -108,8 +116,15 @@ export function adjustRateLimits(
   }
 }
 
+/** Returns the seconds that the settings add to each window. A config edited by hand can hold any value there. */
+function extraSeconds(): number {
+  const seconds = priceCheckConfig().apiLatencySeconds;
+  if (typeof seconds !== "number" || !Number.isFinite(seconds)) return 2;
+  return Math.min(Math.max(seconds, 0.5), 10);
+}
+
 function readRules(headers: Headers, rules: string) {
-  const extraWindow = priceCheckConfig().apiLatencySeconds;
+  const extraWindow = extraSeconds();
   const serverLimits: ServerLimit[] = [];
   let readAllRules = true;
   for (const rule of rules.split(",")) {
@@ -141,7 +156,11 @@ function readRule(
     limits.length === states.length &&
     limits.every(
       ([max, window]) =>
-        isCount(max) && max > 0 && Number.isFinite(window) && window > 0,
+        isCount(max) &&
+        max > 0 &&
+        max <= MOST_REQUESTS &&
+        window > 0 &&
+        window <= LONGEST_SECONDS,
     ) &&
     states.every(
       ([hits, , restriction = 0]) =>
@@ -156,7 +175,8 @@ function readRule(
   }
 
   return limits.map(([max, window], idx) => {
-    const [hits, , restriction = 0] = states[idx];
+    const [hits, , blocked = 0] = states[idx];
+    const restriction = Math.min(blocked, LONGEST_SECONDS);
     return { max, window: window + extraWindow, state: hits, restriction };
   });
 }
@@ -165,7 +185,9 @@ function readRetryAfter(value: string | null): number {
   if (value == null) return 0;
 
   const seconds = Number(value);
-  if (Number.isFinite(seconds) && seconds >= 0) return seconds;
+  if (Number.isFinite(seconds) && seconds >= 0) {
+    return Math.min(seconds, LONGEST_SECONDS);
+  }
 
   warnHeaderProblem(
     "retry-after",

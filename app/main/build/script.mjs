@@ -1,5 +1,6 @@
 import childProcess from "child_process";
 import esbuild from "esbuild";
+import { buildValues } from "./values.mjs";
 
 const isDev = !process.argv.includes("--prod");
 
@@ -21,18 +22,13 @@ const electronRunner = (() => {
 })();
 
 const mainContext = await esbuild.context({
-  entryPoints: ["src/main.ts"],
+  entryPoints: ["src/main.ts", "src/text-process.ts"],
   bundle: true,
   minify: !isDev,
   platform: "node",
-  external: ["electron", "uiohook-napi", "electron-overlay-window"],
-  outfile: "dist/main.js",
-  define: {
-    "process.env.STATIC": isDev ? '"../build/icons"' : '"."',
-    "process.env.VITE_DEV_SERVER_URL": isDev
-      ? '"http://localhost:5173"'
-      : "null",
-  },
+  external: ["electron", "koffi", "uiohook-napi", "electron-overlay-window"],
+  outdir: "dist",
+  define: buildValues(isDev),
   plugins: isDev
     ? [
         {

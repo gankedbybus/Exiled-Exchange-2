@@ -1,8 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import {
-  createStashDetector,
-  type DetectorSettings,
-} from "@/web/stash-prices/stash-detector";
+import { looksLike } from "@/web/stash-prices/item-look";
+import { createStashDetector } from "@/web/stash-prices/stash-detector";
 import {
   type GridCorrection,
   stashGrid,
@@ -10,8 +8,7 @@ import {
   type Viewport,
 } from "@/web/stash-prices/stash-grid";
 import { RITUAL_PLACES, ritualGrid } from "@/web/stash-prices/ritual-grid";
-import type { StashListing } from "@/web/stash-prices/stash-listings";
-import { fakeFrame, placed } from "./fake-capture";
+import { fakeFrame } from "./fake-capture";
 import {
   LAYOUTS,
   NORMAL_TAB,
@@ -27,10 +24,8 @@ const ITEMS: SyntheticItem[] = [
 ];
 
 let view: Viewport;
-let settings: DetectorSettings;
-let listings: StashListing[];
-let hasUnread: boolean;
-let usesPicture: boolean;
+let correction: GridCorrection;
+let stashOn: boolean;
 let ritualOn: boolean;
 let detector: ReturnType<typeof createStashDetector>;
 
@@ -51,34 +46,21 @@ function tab(layout: TabLayout, correction = NONE, items = ITEMS) {
 
 beforeEach(() => {
   view = { width: 1280, height: 720, dpr: 1 };
-  settings = {
-    enabled: true,
-    tabName: "kalandra",
-    quadTab: false,
-    folderTab: true,
-    controllerLayout: false,
-    gridCorrection: NONE,
-  };
-  listings = ITEMS.map(placed);
-  hasUnread = false;
-  usesPicture = false;
+  correction = NONE;
+  stashOn = true;
   ritualOn = true;
   detector = createStashDetector({
-    settings: () => settings,
-    listings: () => listings,
-    hasUnread: () => hasUnread,
+    correction: () => correction,
     viewport: () => view,
-    usesPicture: () => usesPicture,
+    stashOn: () => stashOn,
     ritualOn: () => ritualOn,
   });
   detector.update();
 });
 
 describe("createStashDetector", () => {
-  it("takes the items of any tab from the picture, without the listings", () => {
-    usesPicture = true;
-    listings = [];
-    expect(detector.show(tab(LAYOUTS[0]))).toBe("tab");
+  it("takes the items of a tab from the picture", () => {
+    expect(detector.show(tab(LAYOUTS[0]))).toBe(true);
 
     expect(detector.state).toMatchObject({ open: true, ...LAYOUTS[0] });
     const byPlace = (items: typeof ITEMS) =>
@@ -86,10 +68,24 @@ describe("createStashDetector", () => {
     expect(byPlace([...detector.state.items])).toEqual(byPlace(ITEMS));
   });
 
+  it("gives each item of a tab its look, the same one in the next picture of the tab", () => {
+    const colored = ITEMS.map((item) => ({
+      ...item,
+      color: [190, 60, 40] as const,
+    }));
+    detector.show(tab(QUAD_TAB, NONE, colored));
+    const before = detector.state.items;
+    expect(before.map(({ look }) => look?.length)).toEqual([27, 27]);
+    detector.show(tab(QUAD_TAB, NONE, colored));
+    expect(
+      detector.state.items.map((item, at) => looksLike(item, before[at])),
+    ).toEqual([true, true]);
+  });
+
   it.each(RITUAL_PLACES)(
     "takes the items of a Ritual from the picture, and a later tab is a tab again: %o",
     (place) => {
-      settings.enabled = false;
+      stashOn = false;
       view = { width: 1720, height: 720, dpr: 1 };
       const { width, height } = view;
       const ritual = new SyntheticFrame(width, height)
@@ -113,10 +109,9 @@ describe("createStashDetector", () => {
       ritualOn = false;
       detector.update();
       expect(detector.state.open).toBe(false);
-      settings.enabled = true;
-      usesPicture = true;
+      stashOn = true;
       expect(detector.showRitual(tab(QUAD_TAB))).toBe(false);
-      expect(detector.show(tab(QUAD_TAB))).toBe("tab");
+      expect(detector.show(tab(QUAD_TAB))).toBe(true);
       expect(detector.state).toMatchObject({
         ritual: false,
         size: { columns: 24, rows: 24 },
@@ -125,39 +120,52 @@ describe("createStashDetector", () => {
     },
   );
 
-  it("places the grid where the settings say, until a picture shows it", () => {
+  it.each<[string, () => void]>([
+    ["they hide", () => detector.hide()],
+    [
+      "the Ritual prices turn off",
+      () => {
+        ritualOn = false;
+        detector.update();
+      },
+    ],
+    ["a picture shows a tab", () => detector.show(tab(NORMAL_TAB))],
+  ])("keeps the picture of a Ritual only until %s", (_, end) => {
+    const image = new SyntheticFrame(view.width, view.height)
+      .gameWorld()
+      .stash(ritualGrid(view, RITUAL_PLACES[0]), 12, [
+        { x: 0, y: 0, w: 2, h: 3 },
+      ]);
+    const clicked = { x: 0, y: 0, w: 1, h: 1, text: "a ring" };
+    detector.showRitual(fakeFrame(image));
+    detector.correctRitual([clicked]);
+    expect(detector.state.items).toContainEqual({ x: 0, y: 0, w: 1, h: 1 });
+
+    end();
+    const { items } = detector.state;
+    detector.correctRitual([{ ...clicked, w: 2, h: 2 }]);
+    expect(detector.state.items).toBe(items);
+  });
+
+  it("places the grid of a normal tab until a picture shows another one, and keeps that one", () => {
     const placeOf = () => {
       const { quad, folder, controller, grid } = detector.state;
       return [{ quad, folder, controller }, grid];
     };
-    for (const layout of LAYOUTS) {
-      settings.quadTab = layout.quad;
-      settings.folderTab = layout.folder;
-      settings.controllerLayout = layout.controller;
-      detector.update();
-      expect(placeOf()).toEqual([layout, stashGrid(view, layout, NONE)]);
-    }
+    const first = { quad: false, folder: false, controller: false };
+    expect(placeOf()).toEqual([first, stashGrid(view, first, NONE)]);
 
     const [shown] = LAYOUTS;
-    expect(detector.show(tab(shown))).toBe("tab");
-    settings.folderTab = !shown.folder;
-    settings.controllerLayout = !shown.controller;
+    detector.show(tab(shown));
+    detector.hide();
     detector.update();
     expect(placeOf()).toEqual([shown, stashGrid(view, shown, NONE)]);
-  });
-
-  it("shows no marks for a picture without a stash grid, whose items it does not know", () => {
-    usesPicture = true;
-    const { width, height } = view;
-    const world = new SyntheticFrame(width, height).gameWorld();
-    expect(detector.show(fakeFrame(world))).toBe("no-grid");
-    expect(detector.state).toMatchObject({ open: false, items: [] });
   });
 
   it.each(LAYOUTS)(
     "places the marks on the grid that the picture shows: %o",
     (layout) => {
-      expect(detector.show(tab(layout))).toBe("tab");
+      expect(detector.show(tab(layout))).toBe(true);
 
       expect(detector.state).toMatchObject({ open: true, ...layout });
       expect(detector.state.grid).toEqual(stashGrid(view, layout, NONE));
@@ -168,125 +176,110 @@ describe("createStashDetector", () => {
     view = { width: 1280, height: 720, dpr: 1.5 };
     detector.update();
 
-    expect(detector.show(tab({ ...QUAD_TAB, folder: false }))).toBe("tab");
+    expect(detector.show(tab({ ...QUAD_TAB, folder: false }))).toBe(true);
     expect(detector.state).toMatchObject({ quad: true, folder: false });
   });
 
   it("shows no marks when the picture has no stash grid", () => {
     const game = new SyntheticFrame(1280, 720).gameWorld();
 
-    expect(detector.show(fakeFrame(game))).toBe("no-grid");
-    listings = [];
-    expect(detector.show(fakeFrame(game))).toBe("no-grid");
-    expect(detector.state.open).toBe(false);
+    expect(detector.show(fakeFrame(game))).toBe(false);
+    expect(detector.state).toMatchObject({ open: false, items: [] });
   });
 
-  it("takes the items of another tab from the picture, until the listed tab shows", () => {
+  it("takes the items of each tab that a picture shows", () => {
     const other = [{ x: 6, y: 6, w: 2, h: 3 }];
+    detector.show(tab(NORMAL_TAB));
+    detector.hide();
+    expect(detector.state.open).toBe(false);
 
-    expect(detector.show(tab(QUAD_TAB, NONE, other))).toBe("other-tab");
+    expect(detector.show(tab(QUAD_TAB, NONE, other))).toBe(true);
     expect(detector.state).toMatchObject({
       open: true,
       quad: true,
-      mismatch: "other-tab",
       items: other,
     });
-
-    detector.hide();
-    expect(detector.state).toMatchObject({ open: false, mismatch: null });
-    detector.show(tab(QUAD_TAB, NONE, other));
-    expect(detector.show(tab(NORMAL_TAB))).toBe("tab");
-    expect(detector.state).toMatchObject({ open: true, mismatch: null });
-  });
-
-  it("takes the items from the picture before an item of the tab was read", () => {
-    listings = [];
-
-    expect(detector.show(tab(QUAD_TAB))).toBe("no-items");
-    expect(detector.state).toMatchObject({
-      open: true,
-      quad: true,
-      mismatch: "no-items",
-    });
-    expect(detector.state.items).toHaveLength(ITEMS.length);
-  });
-
-  it("keeps a normal tab normal while the listed items need a quad tab", () => {
-    listings = [placed({ x: 20, y: 20, w: 1, h: 1 })];
-
-    expect(detector.show(tab(NORMAL_TAB))).toBe("other-tab");
-    detector.update();
-    expect(detector.state.quad).toBe(false);
-    expect(detector.state.grid).toEqual(stashGrid(view, NORMAL_TAB, NONE));
-
-    detector.hide();
-    expect(detector.state.quad).toBe(true);
-  });
-
-  it("knows a tab with many unread items only when the account has more listings than were read", () => {
-    const unread = Array.from({ length: 20 }, (_, i) => ({
-      x: 4 + (i % 5),
-      y: 4 + Math.floor(i / 5),
-      w: 1,
-      h: 1,
-    }));
-    const full = tab(NORMAL_TAB, NONE, [...ITEMS, ...unread]);
-    expect(detector.show(full)).toBe("other-tab");
-
-    hasUnread = true;
-    expect(detector.show(tab(NORMAL_TAB, NONE, unread))).toBe("other-tab");
-    expect(detector.show(full)).toBe("tab");
-    expect(detector.state.open).toBe(true);
   });
 
   it("reads the grid where the correction puts it", () => {
-    settings.gridCorrection = { unit: "px", left: 12, top: -9, cell: 0 };
+    correction = { unit: "px", left: 12, top: -9, cell: 0 };
 
-    expect(detector.show(tab(NORMAL_TAB))).not.toBe("tab");
-    expect(detector.show(tab(NORMAL_TAB, settings.gridCorrection))).toBe("tab");
+    expect(detector.show(tab(NORMAL_TAB))).toBe(false);
+    expect(detector.show(tab(NORMAL_TAB, correction))).toBe(true);
   });
 
   describe("with black bars beside the game's picture", () => {
-    const BAR = 420;
+    // The bar of a window of 3840 by 1080
+    const BAR = 624;
 
     /** Returns a picture of a 32:9 window whose game picture starts after the bar. */
-    function besideBar(layout: TabLayout, bar = BAR, correction = NONE) {
+    function besideBar(layout: TabLayout) {
       const { width, height } = view;
-      const grid = stashGrid(view, layout, correction, bar);
+      const grid = stashGrid(view, layout, NONE);
       const image = new SyntheticFrame(width, height)
         .gameWorld()
         .stash(grid, layout.quad ? 24 : 12, ITEMS);
+      return fakeFrame(addBars(image));
+    }
+
+    /** Blackens the bars of a picture. */
+    function addBars(image: SyntheticFrame) {
+      const { width } = view;
       for (let at = 0; at < image.data.length; at += 4) {
         const x = (at / 4) % width;
         // A window capture gives a black that is not always exactly 0
-        if (x < bar || x >= width - bar) image.data.fill(3, at, at + 3);
+        if (x < BAR || x >= width - BAR) image.data.fill(3, at, at + 3);
       }
-      return fakeFrame(image);
+      return image;
     }
 
+    it("finds the tab with an overlay in the bar", () => {
+      const { width, height } = view;
+      const image = addBars(
+        new SyntheticFrame(width, height)
+          .gameWorld()
+          .stash(stashGrid(view, NORMAL_TAB, NONE), 12, ITEMS),
+      );
+      for (let y = 350; y < 370; y++) {
+        image.data.fill(255, y * width * 4, (y * width + BAR / 2) * 4);
+      }
+
+      expect(detector.show(fakeFrame(image))).toBe(true);
+    });
+
+    it.each(RITUAL_PLACES)("finds a Ritual beside the bar: %o", (place) => {
+      const { width, height } = view;
+      const grid = ritualGrid(view, place);
+      const image = new SyntheticFrame(width, height)
+        .gameWorld()
+        .stash(grid, 12, ITEMS);
+
+      expect(detector.showRitual(fakeFrame(addBars(image)))).toBe(true);
+      expect(detector.state.grid).toEqual(grid);
+    });
+
     beforeEach(() => {
-      view = { width: 2560, height: 720, dpr: 1 };
+      view = { width: 3840, height: 1080, dpr: 1 };
       detector.update();
     });
 
     it.each(LAYOUTS)("finds the tab beside the bar: %o", (layout) => {
-      expect(detector.show(besideBar(layout))).toBe("tab");
+      expect(detector.show(besideBar(layout))).toBe(true);
 
       expect(detector.state).toMatchObject({ open: true, ...layout });
-      const { left } = stashGrid(view, layout, NONE, BAR);
+      const { left } = stashGrid(view, layout, NONE);
       expect(detector.state.grid.left).toBeCloseTo(left);
     });
 
-    it("finds the items of any tab beside the bar without the listings", () => {
-      usesPicture = true;
-      listings = [];
-      expect(detector.show(besideBar(QUAD_TAB))).toBe("tab");
+    it("finds the items of the tab beside the bar", () => {
+      expect(detector.show(besideBar(QUAD_TAB))).toBe(true);
       expect(detector.state.items).toHaveLength(ITEMS.length);
     });
 
-    it("measures the bar in the pixels of the picture at 150% display scaling", () => {
+    it("places the grid beside the bar at 150% display scaling", () => {
       const pixels = view;
       const frame = besideBar(NORMAL_TAB);
+      const { left } = stashGrid(pixels, NORMAL_TAB, NONE);
       view = {
         width: pixels.width / 1.5,
         height: pixels.height / 1.5,
@@ -294,34 +287,26 @@ describe("createStashDetector", () => {
       };
       detector.update();
 
-      expect(detector.show(frame)).toBe("tab");
-      const { left } = stashGrid(view, NORMAL_TAB, NONE);
-      expect(detector.state.grid.left).toBeCloseTo(left + BAR / 1.5);
+      expect(detector.show(frame)).toBe(true);
+      expect(detector.state.grid.left).toBeCloseTo(left / 1.5);
     });
 
-    it("keeps the bar without a picture, and forgets it with another window size", () => {
-      detector.show(besideBar(NORMAL_TAB));
-      detector.hide();
-      detector.show(null);
-      const { left } = stashGrid(view, NORMAL_TAB, NONE);
-      expect(detector.state.grid.left).toBeCloseTo(left + BAR);
+    it("places the grid beside the bar without a picture too", () => {
+      const layout = { ...NORMAL_TAB, folder: false };
+      const noBar = stashGrid({ ...view, width: 1920 }, layout, NONE);
+      detector.showWithoutPicture(false);
+      expect(detector.state.grid.left).toBeCloseTo(noBar.left + BAR);
 
-      view = { width: 1280, height: 720, dpr: 1 };
+      view = { width: 1920, height: 1080, dpr: 1 };
       detector.update();
-      expect(detector.state.grid).toEqual(stashGrid(view, NORMAL_TAB, NONE));
-    });
-
-    it("finds the tab again after the bar is gone from a window of the same size", () => {
-      detector.show(besideBar(NORMAL_TAB));
-      expect(detector.show(tab(NORMAL_TAB))).toBe("tab");
-      expect(detector.state.grid).toEqual(stashGrid(view, NORMAL_TAB, NONE));
+      expect(detector.state.grid).toEqual(noBar);
     });
 
     it("still finds the tab where a user's own correction already moved the grid past the bar", () => {
-      settings.gridCorrection = { ...NONE, left: BAR };
-      expect(detector.show(besideBar(NORMAL_TAB))).toBe("tab");
+      correction = { ...NONE, left: BAR };
+      expect(detector.show(besideBar(NORMAL_TAB))).toBe(true);
       expect(detector.state.grid).toEqual(
-        stashGrid(view, NORMAL_TAB, settings.gridCorrection),
+        stashGrid(view, NORMAL_TAB, correction),
       );
     });
 
@@ -330,51 +315,22 @@ describe("createStashDetector", () => {
       const { grid } = detector.state;
       const { width, height } = view;
       const black = new SyntheticFrame(width, height);
-      expect(detector.show(fakeFrame(black))).toBe("no-grid");
+      expect(detector.show(fakeFrame(black))).toBe(false);
       const world = new SyntheticFrame(width, height).gameWorld();
-      expect(detector.show(fakeFrame(world))).toBe("no-grid");
+      expect(detector.show(fakeFrame(world))).toBe(false);
       detector.update();
       expect(detector.state.grid).toEqual(grid);
     });
   });
 
-  it("shows the marks without a picture where the last one, the setting or the listings place them", () => {
-    detector.show(tab({ quad: true, folder: false, controller: true }));
-    detector.hide();
-    expect(detector.state.open).toBe(false);
-
-    expect(detector.show(null)).toBe("tab");
-    expect(detector.state).toMatchObject({
-      quad: true,
-      folder: false,
-      controller: true,
-    });
-
-    settings.tabName = "other";
-    detector.update();
-    expect(detector.state.quad).toBe(false);
-
-    settings.quadTab = true;
-    detector.update();
-    expect(detector.state.quad).toBe(true);
-
-    settings.quadTab = false;
-    listings = [placed({ x: 20, y: 0, w: 1, h: 1 })];
-    detector.update();
-    expect(detector.state.quad).toBe(true);
-    listings = [];
-    detector.update();
-    expect(detector.state.quad).toBe(true);
-  });
-
   it("moves the grid with the window, and hides the marks when stash prices turns off", () => {
-    detector.show(null);
+    detector.show(tab(NORMAL_TAB));
     view = { width: 2560, height: 1440, dpr: 1 };
     detector.update();
     expect(detector.state.grid).toEqual(stashGrid(view, NORMAL_TAB, NONE));
     expect(detector.state.open).toBe(true);
 
-    settings.enabled = false;
+    stashOn = false;
     detector.update();
     expect(detector.state.open).toBe(false);
   });

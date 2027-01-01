@@ -14,10 +14,9 @@
 
 <script lang="ts">
 import { computed, defineComponent, type PropType } from "vue";
-import { AppConfig } from "@/web/Config";
-import { Host } from "@/web/background/IPC";
 import { useI18nNs } from "@/web/i18n";
 import { configModelValue, configProp } from "../settings/utils";
+import { foundLogProblem } from "./log-problem";
 
 const NEEDED = { prices: ":log_needed", xp: ":log_needed_xp" };
 const TEXT = {
@@ -37,11 +36,9 @@ export default defineComponent({
   setup(props, { emit }) {
     const { t } = useI18nNs("price_overlay");
     const isAllowed = configModelValue(() => props.config, "readClientLog");
-    const problem = computed<keyof typeof TEXT | null>(() => {
-      if (!isAllowed.value) return "not-allowed";
-      // main looks for the file only once the setting is saved
-      return AppConfig().readClientLog ? Host.logProblem.value : null;
-    });
+    const problem = computed<keyof typeof TEXT | null>(() =>
+      isAllowed.value ? foundLogProblem(props.config) : "not-allowed",
+    );
     return {
       t,
       NEEDED,

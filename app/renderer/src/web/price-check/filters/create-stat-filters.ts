@@ -23,13 +23,14 @@ import {
 } from "./interfaces";
 import { filterPseudo } from "./pseudo";
 import { applyRules as applyMissingFracturedRules } from "./pseudo/missing-fractured-rules";
-import { filterItemProp } from "./pseudo/item-property";
+import { addPropertyFilters } from "./pseudo/unique-properties";
 import { decodeOils, applyAnointmentRules } from "./pseudo/anointments";
 import { StatBetter, CLIENT_STRINGS, CATALYST_TYPES } from "@/assets/data";
 import { explicitModifierCount } from "./common";
 import { getMaxSockets } from "@/parser/Parser";
 import { enableValuableFilters } from "./value-filters";
 import { notCannonFilter } from "./not-cannon";
+import { statOption } from "./stat-option";
 import { manyModifiersFilter } from "./waystone-modifiers";
 
 export interface FiltersCreationContext {
@@ -223,7 +224,7 @@ export function initUiModFilters(
   };
 
   if (item.info.refName !== "Split Personality") {
-    filterItemProp(ctx);
+    addPropertyFilters(ctx);
     // No pseudo filters for a unique that can have sockets, since the trade site's totals
     // also count the augments of each listed unique
     if (item.rarity !== ItemRarity.Unique || !getMaxSockets(item)) {
@@ -354,7 +355,7 @@ export function calculatedStatToFilter(
         type === ModifierType.Enchant ? FilterTag.Enchant : FilterTag.Variant,
       oils: decodeOils(calc),
       sources,
-      option: option === undefined ? undefined : { value: option },
+      option: option === undefined ? undefined : statOption(stat, option),
       disabled: false,
     };
   }
@@ -593,15 +594,15 @@ export function finalFilterTweaks(ctx: FiltersCreationContext) {
 
   const hasEmptyModifier = showHasEmptyModifier(ctx);
   if (hasEmptyModifier !== false) {
+    const isMagic = item.rarity === ItemRarity.Magic;
     const roll = hasEmptyModifier.counts[hasEmptyModifier.empty];
     ctx.filters.push({
       tradeId: ["item.has_empty_modifier"],
       text: "# Empty Modifier",
       statRef: "# Empty Modifier",
-      // An open slot is a large part of what a magic item is worth
-      disabled: item.rarity !== ItemRarity.Magic,
-      hidden:
-        item.rarity !== ItemRarity.Magic ? "filters.hide_empty_mod" : undefined,
+      // Buyers pay for the empty prefix or suffix of a magic item, to craft on it
+      disabled: !isMagic,
+      hidden: isMagic ? undefined : "filters.hide_empty_mod",
       tag: FilterTag.Pseudo,
       sources: [],
       option: {
@@ -688,13 +689,10 @@ export function finalFilterTweaks(ctx: FiltersCreationContext) {
     item.rarity === ItemRarity.Unique ||
     item.category === ItemCategory.Relic
   ) {
-    const countVisible = ctx.filters.reduce(
-      (cnt, filter) => (filter.hidden ? cnt : cnt + 1),
-      0,
+    const shown = ctx.filters.filter(
+      ({ hidden, tag }) => !hidden && tag !== FilterTag.Property,
     );
-    if (countVisible <= 3) {
-      enableAllFilters(ctx.filters);
-    }
+    if (shown.length <= 3) enableAllFilters(shown);
   }
 }
 

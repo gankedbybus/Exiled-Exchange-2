@@ -12,11 +12,9 @@ installed copy never updates to the original. GitHub Actions is off there: build
 upload the installer, its `.blockmap` and `latest.yml` by hand.
 
 Kalandra started from Exiled Exchange 2 version `0.16.3`, and its first release is `0.17.0`.
-`origin` holds 90 tags inherited from Exiled Exchange 2, the newest `v0.16.3`, and each one points
-at an Exiled Exchange 2 commit: `git ls-remote --tags --refs origin` lists them. A version whose tag
-already exists on `origin` cannot be released with these steps, because GitHub attaches a new
-release to the existing tag and its commit. So each release sets a version above `0.16.3`, whose
-tag does not exist.
+A version whose tag already exists on `origin` cannot be released with these steps, because GitHub attaches a new
+release to the existing tag and its commit. The 90 tags of Exiled Exchange 2 were removed from `origin` on 2026-12-28,
+and each release sets a version above the last one.
 
 ## How the Build workflow publishes
 
@@ -30,26 +28,33 @@ merged pull request into `master` is a push to `master`. A tag push never starts
 - The `renderer` job keeps `app/renderer/dist` as the `renderer-dist` workflow artifact for one day.
 - The `package` job starts only after `tests` and `renderer` pass, so a commit on which a job of
   `test.yml` fails uploads nothing. It runs on `windows-2025` and `ubuntu-22.04`. Each
-  runs `npm ci` and `npm run build` in `app/main/`, then `npm run package "--" -p onTagOrDraft`, which
-  is electron-builder with `GH_TOKEN` set to the workflow's `GITHUB_TOKEN`. The job gives that
-  token `contents: write`, because GitHub lists draft releases only to a token with write access. A
-  last step prints `latest.yml` or `latest-linux.yml`.
+  runs `npm ci` and `npm run build` in `app/main/`, then `npm run package "--" -p never`, which is
+  electron-builder without an upload. It prints `latest.yml` or `latest-linux.yml` and keeps the
+  packages as the workflow artifact `package-<runner>` for one day.
+- The `extension` job starts after `tests`, builds `extension/` for Chrome and for Firefox, and keeps `Kalandra-Extension-Chrome.zip` and
+  `Kalandra-Extension-Firefox.zip` as the artifact `extension-zip` for one day. The names have no version, because the website and the
+  docs link `releases/latest/download/` with them. The `upload` job adds the one for Chrome a second time as `Kalandra-Extension.zip`, the name that
+  versions 1.0.0 and 1.1.0 link, with a label that says so ([task 138](../refinements/tasks/138-old-name-of-the-chrome-zip.md)).
+- The `upload` job starts after `package` and `extension` and puts their files into the draft release. It is the only job
+  of Build whose token has `contents: write`, which GitHub asks for to list drafts and to upload, and it runs no npm
+  code. A new file of a release needs a line in its step `Give the files their names in the release`.
 - `app/main/electron-builder.yml` sets the targets: an NSIS installer and a portable exe on Windows, an
   AppImage on Linux and a universal dmg on macOS.
-- `.github/workflows/macos.yml`, the workflow named macOS, builds the dmg of a release once it is published and
-  adds it with `latest-mac.yml`, since a hosted macOS runner can take hours to get.
+- `.github/workflows/macos.yml`, the workflow named macOS, builds the dmg of a release once it is published, since a
+  hosted macOS runner can take hours to get. Its `package` job keeps the files as the artifact `package-macos`, and its
+  `upload` job adds them to the release: the dmg, its blockmap and `latest-mac.yml`.
 - Nothing is signed. `mac.identity` is `null`, and the workflow gives electron-builder no
   certificate for Windows. The download page tells users the app is unsigned.
 
-`-p onTagOrDraft` makes electron-builder (26.18.0, locked in `app/main/package-lock.json`) look for a
-GitHub release whose tag is `v` plus the `version` in `app/main/package.json`, and upload only into a
-draft. The `npm run package` step of each `package` job logs one of three outcomes:
+electron-builder writes the Windows files as `Kalandra Setup X.Y.Z.exe` and `Kalandra X.Y.Z.exe`, while `latest.yml` and
+the download page name them with dashes. The `upload` job first gives every file its name in the release, and fails when
+one is missing, with or without a draft. Then it looks for a GitHub release whose tag is `v` plus the `version` in
+`app/main/package.json`:
 
-| Release with that tag | Log | Result |
-| --- | --- | --- |
-| A draft | `uploading` with `file=<name>` for each file | The files go into the draft. A file with the same name is replaced (`overwrite published file`). |
-| None | `skipped publishing` with reason `release doesn't exist and not created because "publish" is not "always" and build is not on tag` | The packages are built and discarded. Every push before the first release ends here. |
-| A published release | `GitHub release not created` with reason `existing type not compatible with publishing type` | Nothing is uploaded. Every push after a release, until the next version is set, ends here. |
+| Releases with that tag | Result of the step `Upload into the draft release of this version` |
+| --- | --- |
+| One, a draft | The files go into the draft, and the log lists them. A file with the same name is replaced. |
+| None, a published one, or more than one | It logs `vX.Y.Z has no draft release, so nothing is uploaded` and passes. Every push after a release, until the next version is set, ends here. |
 
 So the draft must exist before the push that builds the version, and while it exists, every Build
 run for that version replaces its files.
@@ -58,7 +63,7 @@ Build runs one at a time. The `concurrency` group in `main.yml` makes a new run 
 running one ends, and a newer push replaces a run that still waits. So the run for the newest
 commit uploads last, and no run is cancelled in the middle of its uploads.
 
-## The five version places
+## The four version places
 
 `tools/scripts/versioncheck.py` fails unless these have the same version. It prints `Version mismatch detected:` and the
 version it read from each place, and exits with 1, or prints `Version check passed. All versions are consistent.`
@@ -67,11 +72,13 @@ It exits with 2 when it cannot read a file or a package file has no version stri
 
 | File | What `versioncheck.py` reads |
 | --- | --- |
-| `README.md` | The first `Kalandra-Setup-X.Y.Z`, in the downloads badge |
 | `.github/ISSUE_TEMPLATE/bug-report.yml` | The first list line that is a version: the top option of the Version dropdown |
 | `docs/.vitepress/config.js` | `appVersion: 'X.Y.Z'`, which the download links of a local build of the site use |
 | `app/main/package.json` | `version`, which `app.getVersion()` returns and electron-builder names files and the tag with |
 | `app/main/package-lock.json` | The top `version` and `packages[""].version` |
+
+`README.md` has the version of the latest full release in its downloads badge. GitHub leaves pre-releases out of the latest
+release, so the badge shows 0 with the version of one.
 
 `app/renderer/package.json` stays at `0.0.0`. Nothing reads it: the About page shows the version that
 main returns on `/config`. The pre-commit hook runs `versioncheck.py` when a `.js`, `.md`, `.yml` or
@@ -90,7 +97,7 @@ main returns on `/config`. The pre-commit hook runs `versioncheck.py` when a `.j
 3. **Set the version** in a working tree based on `master`:
    - in `app/main/`, `npm version X.Y.Z --no-git-tag-version`, which writes `package.json` and both
      versions in `package-lock.json` and makes no commit or tag;
-   - in `README.md`, the version in the downloads badge;
+   - in `README.md`, the version in the downloads badge, only for a full release;
    - in `bug-report.yml`, a new `- X.Y.Z` line at the top of the Version options;
    - in `docs/.vitepress/config.js`, `appVersion`.
 
@@ -101,17 +108,21 @@ main returns on `/config`. The pre-commit hook runs `versioncheck.py` when a `.j
 5. **Commit the bump on its own**, for example `chore: set the version to X.Y.Z`.
 6. **Push to master.** You should see:
    - a Build run, which the bump starts because it changes `app/main/package.json`, whose `tests` jobs
-     pass, whose two `package` jobs each log `uploading` once per file, and whose Hash step prints
-     a `latest*.yml` with `version: X.Y.Z`;
+     pass, whose two `package` jobs each print a `latest*.yml` with `version: X.Y.Z` in their Hash step, and
+     whose `upload` job logs `Uploaded into the draft release vX.Y.Z:` and the nine files of step 7;
    - a run of the Docs workflow (`pages.yml`), because the bump changes
      `docs/.vitepress/config.js`. The site keeps its links to the newest published version.
 7. **Check the draft.** It has the three files the download page links to, with exactly these
    names: `Kalandra-Setup-X.Y.Z.exe`, `Kalandra-X.Y.Z.exe` and `Kalandra-X.Y.Z.AppImage`.
-   It also has `latest.yml` and `latest-linux.yml`, which the auto updater reads. Install the Windows build on a test machine and
-   run the entries of [in-game-check.md](in-game-check.md) that the release touches.
+   It also has `latest.yml`, `latest-linux.yml` and `Kalandra-Setup-X.Y.Z.exe.blockmap`, which the auto updater reads,
+   `Kalandra-Extension-Chrome.zip` and `Kalandra-Extension-Firefox.zip`, and `Kalandra-Extension.zip`, which the release shows as
+   `Kalandra-Extension.zip (same file as Chrome, for older links)`. The `path` in `latest.yml` is the name of the setup file.
+   Unpack the zips for Chrome and Firefox and [load each](../modules/extension.md#the-build) in its browser once. Install the
+   Windows build on a test machine and run the entries of [in-game-check.md](in-game-check.md) that the release touches.
 8. **Write the release notes and publish.** GitHub creates the tag `vX.Y.Z` on the head of `master`
    when you publish, so publish before anything else is pushed to `master`. You should see:
    - a run of the Docs workflow, after which the download page links to `X.Y.Z`, and still to the older dmg for macOS;
+   - a run of the Discord workflow, which posts the release notes in the releases channel, or in the pre-releases channel for a pre-release;
    - an installed copy finds the update at its next check, which runs at startup and every 16
      hours (`app/main/src/AppUpdater.ts`). The NSIS install and the AppImage download it and install
      it on exit. The portable exe only reports it. The macOS build reports it too, once the
@@ -120,7 +131,8 @@ main returns on `/config`. The pre-commit hook runs `versioncheck.py` when a `.j
      it, which links to that file.
    To give a fix to a few people without an update for everyone, publish it as a pre-release. Installed copies then
    find no update, since the updater reads GitHub's latest release, which is never a pre-release. The download page
-   links to it all the same. `gh release edit vX.Y.Z --prerelease=false --latest` offers it to everyone later.
+   links to it all the same. `gh release edit vX.Y.Z --prerelease=false --latest` offers it to everyone later. Then set its version in `README.md` too.
+   The Discord workflow then posts its notes in the releases channel too, so bring them up to date first.
 9. `git ls-remote --tags origin vX.Y.Z` then prints the tag, on the commit that was the head of
    `master` when you published.
 
@@ -132,7 +144,7 @@ Build run on `master` in the Actions tab and choose Re-run all jobs.
 - **`Version mismatch detected:`** The lines after it name each file and the version read there.
   Fix the file that differs and run `python tools/scripts/versioncheck.py` again.
 - **`git ls-remote --tags origin vX.Y.Z` prints a tag in step 2.** The tag exists on `origin`, from
-  Exiled Exchange 2 or from an earlier release, and a release made now would point at its commit.
+  an earlier release, and a release made now would point at its commit.
   Set a version whose tag does not exist.
 - **The `package` jobs are skipped.** A job under `tests` failed on that commit, so nothing was
   uploaded. Its log names the failed step. Fix the cause on `master` and push. Build starts again
@@ -140,19 +152,23 @@ Build run on `master` in the Actions tab and choose Re-run all jobs.
   all jobs builds the same commit again, so a fix outside them uploads nothing until the next push
   that changes one of them
   ([refinement 113](../refinements/tasks/113-build-not-started-by-a-fix-outside-the-app.md)).
-- **`skipped publishing` although the draft exists.** The draft's tag is not `vX.Y.Z` for the
-  version in `app/main/package.json`, or the token cannot see drafts: GitHub lists draft releases only
-  to a token with write access, which `permissions: contents: write` on the `package` job in
-  `main.yml` gives. Fix the cause, then choose Re-run all jobs on that Build run. Re-running only
-  `package` needs the `renderer-dist` artifact, which is kept for one day.
-- **An upload fails with HTTP 403.** The token cannot write releases. Check that the `package` job
-  in `main.yml` still has `permissions: contents: write`.
-- **`GitHub release not created`.** A published release already has this version, and
-  electron-builder uploads nothing into a published release. Set a new version and start again
+- **`has no draft release, so nothing is uploaded` although the draft exists.** The draft's tag is not `vX.Y.Z` for the
+  version in `app/main/package.json`, a second release has the same tag, or the token cannot see drafts: GitHub lists
+  draft releases only to a token with write access, which `permissions: contents: write` on the `upload` job in
+  `main.yml` gives. Fix the cause, then re-run the `upload` job of that Build run. It needs the artifacts of the run,
+  which are kept for one day. After that, choose Re-run all jobs.
+- **`mv: cannot stat` in `Give the files their names in the release`.** electron-builder wrote a file under another
+  name. Compare the names in the logs of the `package` jobs with that step in `main.yml`. The names in the release stay
+  the ones in step 7.
+- **The Discord workflow fails.** With a 404, the webhook of the channel is gone. Make a new one in Discord, and store its address with
+  `gh secret set DISCORD_RELEASES_WEBHOOK --repo davidcristian/Kalandra`, or `DISCORD_PRERELEASES_WEBHOOK` for the
+  pre-releases channel, which asks for it. Then re-run the job.
+- **An upload fails with HTTP 403.** The token cannot write releases. Check that the `upload` job
+  in `main.yml` or `macos.yml` still has `permissions: contents: write`.
+- **A published release already has this version.** Build uploads nothing into it. Set a new version and start again
   from step 2.
-- **One `package` job fails.** The matrix uses the default `fail-fast`, so GitHub cancels the other
-  `package` jobs, and the draft can hold files from some platforms only. Fix the cause and choose
-  Re-run all jobs; the new uploads replace the files with the same names.
+- **One `package` job or the `extension` job fails.** The `upload` job is skipped, so the draft keeps the files it had.
+  Fix the cause and choose Re-run all jobs; the new uploads replace the files with the same names.
 - **The macOS run fails with `The job was not acquired by Runner`.** No hosted macOS runner was free. Choose Re-run
   all jobs later; the other downloads are not affected.
 - **The macOS run started by hand fails at its first `npm ci`.** The tag is older than the move of the app into `app/`,

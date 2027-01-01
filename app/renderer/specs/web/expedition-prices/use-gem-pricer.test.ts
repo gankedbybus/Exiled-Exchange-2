@@ -1,20 +1,19 @@
-import { AppConfig } from "@/web/Config";
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { priceCheckWidgetMock, setupTests } from "@specs/vitest.setup";
+import {
+  sentSamples,
+  signIn,
+} from "@specs/web/price-check/sharing/fake-trade-site";
 import {
   copyOf,
   FakeTradeSite,
   SAVED,
 } from "@specs/web/stash-prices/fake-trade-site";
 import { HELD_MS } from "@/web/stash-prices/search-queue";
-import {
-  stashPricesDefault,
-  type StashPricesWidget,
-} from "@/web/stash-prices/widget";
 
-vi.mock("@/web/background/Leagues", async () => {
+vi.mock("@/web/background/Leagues", async (importOriginal) => {
   const { computed, shallowRef } = await import("vue");
   const selectedId = shallowRef("Standard");
   const selected = computed(() => ({
@@ -22,13 +21,11 @@ vi.mock("@/web/background/Leagues", async () => {
     realm: "pc-ggg",
     isPopular: true,
   }));
-  return { useLeagues: () => ({ selectedId, selected }) };
+  return {
+    ...(await importOriginal<object>()),
+    useLeagues: () => ({ selectedId, selected }),
+  };
 });
-
-const reader = vi.hoisted(() => ({ state: { status: "off" } }));
-vi.mock("@/web/stash-prices/use-stash-reader", () => ({
-  useStashReader: () => reader,
-}));
 
 // The value of an Exalted Orb in Divine Orbs in the price file fixture
 const EXALTED = 0.001846;
@@ -40,7 +37,6 @@ const NOVA = { name: "Frostflame Nova", level: 20 };
 
 let site: FakeTradeSite;
 let priceCheck: { wmWants: string };
-let stash: StashPricesWidget;
 
 /** Returns the app's pricer with its price file loaded and one page of offers on the trade site. */
 async function start() {
@@ -51,6 +47,8 @@ async function start() {
       ? new Response(fs.readFileSync(PRICE_FILE))
       : await site.proxy(url, init),
   );
+  vi.mocked(Host.sendEvent).mockClear();
+  signIn(Host);
   const { usePoeninja } = await import("@/web/background/Prices");
   const poeninja = usePoeninja();
   poeninja.queuePricesFetch();
@@ -72,16 +70,14 @@ beforeEach(async () => {
     coreCurrency: "exalted",
   });
   priceCheck = widget;
-  stash = stashPricesDefault();
   setupTests({
     accountName: "Seller05#0005",
-    widgets: [widget, stash],
+    widgets: [widget],
   });
   vi.spyOn(console, "warn").mockImplementation(() => undefined);
   (await import("@/web/parser-settings")).connectParserSettings();
   (await import("@/web/background/TradeData")).connectTradeLists();
   await (await import("@/assets/data")).init("en");
-  reader.state.status = "off";
   site = new FakeTradeSite();
   site.offers = [10, 12, 14].map((amount, i) => {
     const offer = copyOf(SAVED[0], `offer-${i}`, "Shop");
@@ -99,7 +95,7 @@ afterEach(() => {
 describe("useGemPricer", () => {
   it("searches the gem with its level, and prices it from the cheapest listings", async () => {
     const pricer = await start();
-    pricer.ask(NOVA);
+    pricer.ask({ ...NOVA, askedBy: "click" });
     await vi.advanceTimersByTimeAsync(HELD_MS);
 
     expect(site.searches).toHaveLength(1);
@@ -112,6 +108,20 @@ describe("useGemPricer", () => {
     expect(JSON.stringify(site.searches[0].body)).not.toContain('"max":20');
     const price = pricer.priceOf(NOVA);
     expect(price?.status === "priced" && price.value).toBeCloseTo(10 * EXALTED);
+    const { Host } = await import("@/web/background/IPC");
+    expect(sentSamples(Host)).toMatchObject([
+      { source: "expedition", item: { kind: "GEM", gemLevel: 20 } },
+    ]);
+  });
+
+  it("shares no gem of which nobody says that it was clicked", async () => {
+    const pricer = await start();
+    pricer.ask(NOVA);
+    await vi.advanceTimersByTimeAsync(HELD_MS);
+
+    expect(pricer.priceOf(NOVA)?.status).toBe("priced");
+    const { Host } = await import("@/web/background/IPC");
+    expect(sentSamples(Host)).toEqual([]);
   });
 
   it.each([20, 12])(
@@ -151,42 +161,35 @@ describe("useGemPricer", () => {
     expect(site.searches).toEqual([]);
   });
 
-  it.each<[string, () => void, () => void]>([
-    [
-      "the price check is shown",
-      () => (priceCheck.wmWants = "show"),
-      () => (priceCheck.wmWants = "hide"),
-    ],
-    [
-      "the stash prices check the tab",
-      () => (reader.state.status = "checking"),
-      () => (reader.state.status = "waiting"),
-    ],
-    [
-      "the search budget is 0",
-      () => (stash.searchBudget = 0),
-      () => (stash.searchBudget = 400),
-    ],
-  ])("waits while %s", async (_, hold, release) => {
+  it("waits while the price check is shown", async () => {
     const pricer = await start();
-    hold();
+    priceCheck.wmWants = "show";
     pricer.ask(NOVA);
     await vi.advanceTimersByTimeAsync(5 * HELD_MS);
     expect(site.searches).toEqual([]);
 
-    release();
+    priceCheck.wmWants = "hide";
     await vi.advanceTimersByTimeAsync(HELD_MS);
     expect(site.searches).toHaveLength(1);
   });
 
-  it("with buttons, searches with a search budget of 0, which holds only the searches nobody clicked for", async () => {
-    AppConfig().alternativePricing = true;
-    stash.searchBudget = 0;
+  it("fetches no listing while a price check opened after the search is shown, and searches once", async () => {
     const pricer = await start();
+    const { proxy } = site;
+    site.proxy = async (url, init) => {
+      if (site.searches.length === 0) priceCheck.wmWants = "show";
+      return await proxy(url, init);
+    };
     pricer.ask(NOVA);
-    await vi.advanceTimersByTimeAsync(HELD_MS);
+    await vi.advanceTimersByTimeAsync(100_000);
+    expect([site.searches.length, site.fetches.length]).toEqual([1, 0]);
+    expect(pricer.priceOf(NOVA)).toBeUndefined();
+    expect(pricer.isQueued(NOVA)).toBe(true);
 
-    expect(site.searches).toHaveLength(1);
+    priceCheck.wmWants = "hide";
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect([site.searches.length, site.fetches.length]).toEqual([1, 1]);
+    expect(pricer.priceOf(NOVA)?.status).toBe("priced");
   });
 
   it("leaves 5 searches of each longer window to the user", async () => {

@@ -40,19 +40,22 @@ npm run dev
 You should see:
 
 - `npm run dev` in `app/renderer/` starts Vite on `http://localhost:5173`. Vite forwards `/config`,
-  `/uploads`, `/proxy` and the `/events` WebSocket to `127.0.0.1:8584` (`app/renderer/vite.config.mts`).
+  `/uploads`, `/proxy`, the `/events` WebSocket and the other routes of main to `127.0.0.1:8584` (`app/renderer/vite.config.mts`).
   Vite updates the page when a renderer file changes.
-- `npm run dev` in `app/main/` runs `app/main/build/script.mjs`. It bundles `app/main/src/main.ts` with esbuild
+- `npm run dev` in `app/main/` runs `app/main/build/script.mjs`. It bundles `main.ts` and `text-process.ts` of `app/main/src/` with esbuild
   in watch mode and starts Electron, and starts it again after each rebuild. In this mode main
   listens on port 8584, loads the page from Vite and opens the developer tools in their own window.
 - Main always loads `http://localhost:5173` (`app/main/build/script.mjs`), so start the renderer
   before any other Vite server, such as `npm run dev` in `docs/`. Vite gives the server started
   second the next free port.
-- The overlay appears only over a window titled `Path of Exile 2`. Without the game, open
-  `http://localhost:5173` in a browser to work on the page against the running main process.
+- The overlay appears only over a window titled `Path of Exile 2`. Without the game, click **Open in Browser** in the
+  tray menu to work on the page against the running main process. It opens `http://localhost:5173` through a link that
+  works once, which the browser needs again after each restart of main.
 
-Three more facts about a dev run:
+Four more facts about a dev run:
 
+- **The account is on the test site of Kalandra's website.** `KALANDRA_SITE` gives another address, and the key is in
+  `account.dev.key` ([account.md](modules/account.md)).
 - **The config is its own file.** While `VITE_DEV_SERVER_URL` is set, `ConfigStore`
   (`app/main/src/host-files/ConfigStore.ts`) reads and writes `apt-data/config.dev.json` in Electron's
   `userData` folder, so a dev run never changes the installed app's `config.json`. Until the first
@@ -79,9 +82,17 @@ The command-line options the app reads (`--no-overlay`, `--listen` and `--no-upd
 user page [docs/cmd-flags.md](../cmd-flags.md). `app/main/build/script.mjs` starts Electron without
 options.
 
+## Build the extension from source
+
+Run `npm ci` and `npm run make-index-files` in `app/renderer/`, then `npm ci` and `npm run build:dev` in `extension/`. This writes the
+development build into `extension/dist-dev/`, which also runs on the test site of the website. A release has the build that
+`npm run build` writes into `extension/dist/`, which runs only on the website itself.
+`npm run build:firefox` and `npm run build:firefox:dev` do the same for Firefox, into `extension/dist-firefox/` and `extension/dist-firefox-dev/`.
+[extension.md](modules/extension.md#the-build) says how to load one in a browser.
+
 ## Update packages and actions
 
-- **npm packages.** In `app/renderer/`, `app/main/` and `docs/`, `npm audit` lists the packages with known
+- **npm packages.** In `app/renderer/`, `app/main/`, `extension/` and `docs/`, `npm audit` lists the packages with known
   security holes, and `npm audit fix --package-lock-only --before=<date>` updates them within the
   ranges of `package.json`. Set the date to 3 days ago, since a package that someone took over is
   usually found within days. Then run `npm ci`, `npm audit signatures` and the checks.
@@ -95,7 +106,7 @@ options.
 `python tools/scripts/check.py` runs every check in
 [AGENTS.md, What every change must pass](../../AGENTS.md#what-every-change-must-pass) that it can, one
 after another, and ends with the names of the steps that failed. `python tools/scripts/check.py --list`
-prints the steps and runs none. Run `npm ci` in `app/renderer/`, `app/main/` and `docs/` first. To run one
+prints the steps and runs none. Run `npm ci` in `app/renderer/`, `app/main/`, `extension/` and `docs/` first. To run one
 part alone:
 
 | Part | Commands |
@@ -103,6 +114,7 @@ part alone:
 | Pre-commit hooks | `pre-commit run --all-files` in the repo root |
 | Renderer | `npm run make-index-files`, `npm run lint`, `npx vitest run --coverage` and `npm run build` in `app/renderer/` |
 | Main process | `npm test -- --coverage` and `npm run build` in `app/main/` |
+| Extension | `npx vitest run --coverage` and `npm run build` in `extension/`, after `npm run make-index-files` in `app/renderer/` |
 | Price service | `python -m coverage run -m unittest discover -s tests`, then `python -m coverage report`, in `services/prices/` |
 | Scripts | the same two commands in `tools/scripts/` |
 | Docs site | `npm run build` in `docs/` |
@@ -117,8 +129,8 @@ part alone:
   `npx vitest run --project client` runs only those.
 - `npm run build` in `app/main/` runs `tsc --noEmit`, then the esbuild bundle. Only `npm run dev`
   imports `electron`, so the build works without the Electron binary.
-- `npm run check-types` in `app/renderer/`, which a pre-commit hook runs, checks `src/` and `specs/`
-  with `tsconfig.json`, then `vite.config.mts`, `vitest.config.ts` and
+- `npm run check-types` in `app/renderer/`, which a pre-commit hook runs, checks `src/` and `specs/`,
+  Vue components included, with `tsconfig.json`, then `vite.config.mts`, `vitest.config.ts` and
   `content-security-policy.ts` with `tsconfig.node.json`. `npm run build` there checks only `src/`
   and `specs/`.
 - `--coverage` and `coverage report` fail when a suite covers less than the floor in its config:
@@ -198,7 +210,8 @@ and lists the skipped ones at the end of the install; `npm install-scripts ls` l
   with the lock file.
 - `electron` has no install script: `require("electron")` downloads the binary on its first run.
   `electron-overlay-window` and `uiohook-napi` run `node-gyp-build`, which finds their prebuilt
-  Node-API binaries and compiles nothing.
+  Node-API binaries and compiles nothing. `koffi` has the value `false`, since it loads its prebuilt binary without its
+  script.
 - `npm install-scripts prune` removes the entries whose package is gone or has no install script.
 - The `allowscripts` pre-commit hook fails when an entry names a package that the lock file has at
   another version or without an install script

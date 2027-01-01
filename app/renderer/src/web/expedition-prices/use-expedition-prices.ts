@@ -1,6 +1,7 @@
 import { createGlobalState } from "@vueuse/core";
 import { computed, shallowRef, watch } from "vue";
 import { AppConfig } from "@/web/Config";
+import { areGemsRunning } from "@/web/appraiser/gems";
 import { type DbQuery, usePoeninja } from "@/web/background/Prices";
 import type { GameFrame } from "@/web/screen-reading/game-frame";
 import { useViewport } from "@/web/screen-reading/viewport";
@@ -16,8 +17,12 @@ import {
 import { type PanelReward, readRewards } from "./reward-reader";
 import { useGemPricer } from "./use-gem-pricer";
 
-/** How far a trade search of a gem is that has no price; `offer` is a button that starts it. */
+/**
+ * How far a trade search of a gem is that has no price; `offer` is a button that starts it, and the appraiser starts an
+ * `upcoming` one without a click.
+ */
 export type SearchState =
+  | "upcoming"
   | "offer"
   | "failed"
   | "queued"
@@ -82,13 +87,10 @@ export const useExpeditionPrices = createGlobalState(() => {
     const status = gems.priceOf(gem)?.status;
     if (status === "priced") return null;
     if (status === "searching" || status === "too-few") return status;
-    if (gems.isQueued(gem)) {
-      return gems.state.paused === "budget-reached"
-        ? "budget-reached"
-        : "queued";
+    if (!gems.isQueued(gem)) {
+      return status ?? (areGemsRunning() ? "upcoming" : "offer");
     }
-    if (AppConfig().alternativePricing) return status ?? "offer";
-    return status === "failed" ? null : "queued";
+    return gems.state.paused === "budget-reached" ? "budget-reached" : "queued";
   }
 
   function hide() {
@@ -152,37 +154,27 @@ export const useExpeditionPrices = createGlobalState(() => {
     });
   });
 
-  /** Searches the gem of a row on the trade site. */
-  function searchRow(row: number) {
+  /** Returns the gem of a row that only a trade search can price, or null. */
+  function gemOf(row: number): GemReward | null {
     const reward = rewards.value.at(row)?.reward;
-    const gem = reward ? gemToSearch(reward) : null;
-    if (gem) gems.ask(gem);
+    return reward ? gemToSearch(reward) : null;
   }
 
-  /** Searches every gem of the panel that has no price, from the top. */
-  function searchAll() {
-    rewards.value.forEach((_, row) => {
-      searchRow(row);
-    });
+  /** Searches the gem of a row on the trade site, for the user who clicked it or for the appraiser. */
+  function searchRow(row: number, askedBy: "click" | "appraiser") {
+    const gem = gemOf(row);
+    if (gem) gems.ask({ ...gem, askedBy });
   }
 
   watch(
-    () =>
-      [
-        rewards.value,
-        poeninja.loadedAt.value,
-        AppConfig().alternativePricing,
-        AppConfig().exactGemLevels,
-      ] as const,
-    ([, loaded, onClick, exact], [, , , wasExact]) => {
+    () => AppConfig().exactGemLevels,
+    () => {
       // The gems that wait were asked for with the other levels
-      if (exact !== wasExact) gems.dropQueue();
-      // Only the price file tells which gems need a search
-      if (loaded && !onClick) searchAll();
+      gems.dropQueue();
     },
   );
 
-  return { rows, read, hide, searchRow };
+  return { rows, read, hide, gemOf, searchRow };
 });
 
 /** Returns whether a row shows a button that searches it. */

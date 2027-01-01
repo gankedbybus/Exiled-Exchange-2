@@ -1,14 +1,19 @@
-import { ItemRarity, type ParsedItem } from "@/parser";
-import type { createPresets } from "./create-presets";
-
-type Presets = ReturnType<typeof createPresets>;
+import { ItemRarity, ParsedItem } from "@/parser";
+import { createPresets } from "./create-presets";
 
 const BASE_ITEM = "filters.preset_base_item";
 
-/** Returns the presets with the Base item tab open for a magic item that has one: such an item sells as a base to craft on. */
-export function openBaseItemTab(item: ParsedItem, created: Presets): Presets {
-  const opens =
+/**
+ * Returns the presets of the price check window. It opens a magic item on the Base item tab, if the item has that tab,
+ * since such an item sells as a base to craft on.
+ */
+export function createWindowPresets(
+  item: ParsedItem,
+  opts: Parameters<typeof createPresets>[1],
+): ReturnType<typeof createPresets> {
+  const { presets, active } = createPresets(item, opts);
+  const opensBaseItem =
     item.rarity === ItemRarity.Magic &&
-    created.presets.some(({ id }) => id === BASE_ITEM);
-  return opens ? { ...created, active: BASE_ITEM } : created;
+    presets.some(({ id }) => id === BASE_ITEM);
+  return { presets, active: opensBaseItem ? BASE_ITEM : active };
 }

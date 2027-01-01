@@ -154,12 +154,7 @@ import ModifierAnointment from "./FilterModifierAnointment.vue";
 import FilterModifierItemHasEmpty from "./FilterModifierItemHasEmpty.vue";
 import FilterModifierTiers from "./FilterModifierTiers.vue";
 import { AppConfig } from "@/web/Config";
-import {
-  ItemCategory,
-  itemIsModifiable,
-  ItemRarity,
-  ParsedItem,
-} from "@/parser";
+import { ItemCategory, canGainQuality, ItemRarity, ParsedItem } from "@/parser";
 import { FilterTag, StatFilter, INTERNAL_TRADE_IDS } from "./interfaces";
 import SourceInfo from "./SourceInfo.vue";
 import FilterModifierItemIsElemental from "./FilterModifierItemIsElemental.vue";
@@ -218,7 +213,7 @@ export default defineComponent({
           "item.energy_shield",
           "item.total_dps",
           "item.physical_dps",
-        ].includes(props.filter.tradeId[0]) && itemIsModifiable(props.item)
+        ].includes(props.filter.tradeId[0]) && canGainQuality(props.item)
       );
     });
 
@@ -421,7 +416,7 @@ export default defineComponent({
   }
 
   &::placeholder {
-    @apply text-gray-700;
+    @apply text-gray-600;
     font-size: 0.8125rem;
   }
 
@@ -547,7 +542,7 @@ export default defineComponent({
   @apply bg-purple-600 text-purple-100;
 }
 .tag-pseudo {
-  @apply bg-gray-700 text-black;
+  @apply bg-gray-700 text-gray-300;
 }
 
 .tag-added-rune {

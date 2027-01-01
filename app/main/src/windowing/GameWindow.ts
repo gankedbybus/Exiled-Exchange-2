@@ -1,15 +1,27 @@
 import type { BrowserWindow } from "electron";
 import { EventEmitter } from "events";
-import { OverlayController, AttachEvent } from "electron-overlay-window";
+import type { AttachEvent } from "electron-overlay-window";
+import { electronOverlayHost, type OverlayHost } from "./overlay-host";
 
 export class GameWindow extends EventEmitter<{
   "active-change": [isActive: boolean];
+  /** Each focus of the game, also when `isActive` was true before it. */
+  "focus": [];
 }> {
   private _isActive = false;
-  private _isTracking = false;
+  private _title: string | undefined;
+
+  constructor(private readonly host: OverlayHost = electronOverlayHost()) {
+    super();
+  }
 
   get bounds() {
-    return OverlayController.targetBounds;
+    return this.host.targetBounds;
+  }
+
+  /** The title of the window that the overlay follows, which stays the same until Kalandra restarts. */
+  get title() {
+    return this._title;
   }
 
   get isActive() {
@@ -30,22 +42,23 @@ export class GameWindow extends EventEmitter<{
   }
 
   attach(window: BrowserWindow | undefined, title: string) {
-    if (!this._isTracking) {
-      OverlayController.events.on("focus", () => {
+    if (this._title === undefined) {
+      this.host.events.on("focus", () => {
         this.isActive = true;
+        this.emit("focus");
       });
-      OverlayController.events.on("blur", () => {
+      this.host.events.on("blur", () => {
         this.isActive = false;
       });
-      OverlayController.attachByTitle(window, title, {
+      this.host.attachByTitle(window, title, {
         hasTitleBarOnMac: true,
       });
-      this._isTracking = true;
+      this._title = title;
     }
   }
 
   onAttach(cb: (hasAccess: boolean | undefined) => void) {
-    OverlayController.events.on("attach", (e: AttachEvent) => {
+    this.host.events.on("attach", (e: AttachEvent) => {
       cb(e.hasAccess);
     });
   }

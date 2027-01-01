@@ -1,14 +1,14 @@
 /** Returns the mark of each item in the stash tab from its price, and places the marks, the progress bar and the cells. */
 
 import type { ListingPrice } from "./price-item";
-import type { PriceCounts } from "./pricer-state";
+import type { ItemPlace } from "./picture-items";
+import type { PriceCounts } from "./price-counts";
 import {
   folderCells,
   type Grid,
   type GridSize,
   NORMAL_SIDE,
 } from "./stash-grid";
-import type { StashListing } from "./stash-listings";
 
 export type ThresholdCurrency = "chaos" | "exalted" | "div";
 
@@ -22,6 +22,9 @@ export const DEFAULT_THRESHOLD_AMOUNT = 1;
 
 // The price file prices each item in Divine Orbs, so a Divine Orb needs no price of its own
 const CURRENCY_NAMES = { chaos: "Chaos Orb", exalted: "Exalted Orb" } as const;
+
+/** From this share of a Divine Orb on, `autoCurrency()` writes a value as one. */
+const ONE_DIVINE = 0.94;
 
 /** The progress bar's height and its gap to the grid, in cells of a normal tab. */
 const BAR_HEIGHT = 0.45;
@@ -73,7 +76,7 @@ export interface HighlightInput {
   folder: boolean;
   controller: boolean;
   grid: Grid;
-  listings: ReadonlyArray<Pick<StashListing, "id" | "x" | "y" | "w" | "h">>;
+  items: ReadonlyArray<ItemPlace & { id: string }>;
   prices: ReadonlyMap<string, ListingPrice>;
   counts: PriceCounts;
   /** The trash threshold in Divine Orbs, or null when the price file has no price for its currency. */
@@ -94,12 +97,22 @@ export function clampThresholdAmount(value: number): number {
   return Math.max(0, value);
 }
 
-/** Returns the threshold in Divine Orbs from the unit prices of the price file, or null when it has no price. */
+/** Returns the lowest amount that is written as `amount` over the stash. An item with that price is not below the threshold. */
+function lowestWrittenAs(amount: number, currency: ThresholdCurrency): number {
+  if (currency === "div" && amount === 1) return ONE_DIVINE;
+  if (amount < 0.1) return amount;
+  return amount - (amount > 10 ? 0.5 : 0.05);
+}
+
+/** Returns the value below which an item is trash, in Divine Orbs, or null when the price file has no price for it. */
 export function thresholdInDivine(
   threshold: TrashThreshold,
   unitPrice: (name: string) => number | undefined,
 ): number | null {
-  const amount = clampThresholdAmount(threshold.amount);
+  const amount = lowestWrittenAs(
+    clampThresholdAmount(threshold.amount),
+    threshold.currency,
+  );
   if (threshold.currency === "div") return amount;
   const price = unitPrice(CURRENCY_NAMES[threshold.currency]);
   if (price === undefined || !Number.isFinite(price) || price <= 0) return null;
@@ -115,7 +128,7 @@ export function isTrash(
 }
 
 /**
- * Returns the mark of a listing: valuable or trash for a priced one when that highlight is on, a plain mark for one
+ * Returns the mark of an item: valuable or trash for a priced one when that highlight is on, a plain mark for one
  * without a price, a light one while a search prices it, and none while it waits. Without a threshold no item is trash.
  */
 export function markKind(
@@ -150,16 +163,13 @@ export function rectStyle(rect: Rect) {
   };
 }
 
-/** Returns where a listing's item is over the game: its cells in the tab's grid. */
-export function itemRect(
-  listing: Pick<StashListing, "x" | "y" | "w" | "h">,
-  grid: Grid,
-): Rect {
+/** Returns where an item is over the game: its cells in the tab's grid. */
+export function itemRect({ x, y, w, h }: ItemPlace, grid: Grid): Rect {
   return {
-    left: grid.left + listing.x * grid.cell,
-    top: grid.top + listing.y * grid.cell,
-    width: listing.w * grid.cell,
-    height: listing.h * grid.cell,
+    left: grid.left + x * grid.cell,
+    top: grid.top + y * grid.cell,
+    width: w * grid.cell,
+    height: h * grid.cell,
   };
 }
 
@@ -179,18 +189,18 @@ export function highlightView(input: HighlightInput): HighlightView {
     : null;
   if (!input.open) return { marks: [], bar: null, cells };
 
-  const marks = input.listings.flatMap((listing): ItemMark[] => {
-    const price = input.prices.get(listing.id);
+  const marks = input.items.flatMap((item): ItemMark[] => {
+    const price = input.prices.get(item.id);
     const kind = markKind(price, input.threshold, input.toggles);
     if (kind === null) return [];
     const value =
       price?.status === "priced"
         ? { value: price.value, low: price.low, high: price.high }
         : null;
-    return [{ id: listing.id, kind, ...itemRect(listing, grid), price: value }];
+    return [{ id: item.id, kind, ...itemRect(item, grid), price: value }];
   });
   const normalCell = width / NORMAL_SIDE;
-  const { done, listings: total } = input.counts;
+  const { done, total } = input.counts;
   const inset = input.ritual ? 0 : BAR_INSET * normalCell;
   // At the same place for both kinds of tab: under the grid of one in a folder
   const underTab =

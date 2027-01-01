@@ -80,9 +80,7 @@
               }}
             </p>
           </ui-error-box>
-          <pre class="bg-gray-900 rounded m-4 overflow-x-hidden p-2">{{
-            item.error.rawText
-          }}</pre>
+          <failed-item-text :text="item.error.rawText" />
         </template>
         <template v-else-if="item?.isOk()">
           <unidentified-resolver
@@ -95,6 +93,11 @@
             :advanced-check="advancedCheck"
           />
         </template>
+        <browser-warning
+          v-if="isWarningShown"
+          @accept="acceptWarning"
+          @cancel="dismissWarning"
+        />
         <div v-if="isBrowserShown" class="bg-gray-900 px-6 py-2 truncate">
           <i18n-t keypath="app.toggle_browser_hint" tag="div">
             <span class="bg-gray-400 text-gray-900 rounded px-1">{{
@@ -108,6 +111,7 @@
       v-if="isBrowserShown"
       ref="browser"
       class="pointer-events-auto flex-1"
+      @close="closeBrowser"
     />
     <div v-else class="layout-column flex-1 min-w-0">
       <div
@@ -148,7 +152,9 @@ import UiErrorBox from "@/web/ui/UiErrorBox.vue";
 import UiPopover from "@/web/ui/Popover.vue";
 import CheckedItem from "./CheckedItem.vue";
 import BackgroundInfo from "./BackgroundInfo.vue";
+import BrowserWarning from "./built-in-browser/BrowserWarning.vue";
 import BuiltInBrowser from "./built-in-browser/BuiltInBrowser.vue";
+import { useBrowserWarning } from "./built-in-browser/browser-warning";
 import { MainProcess, Host } from "@/web/background/IPC";
 import { usePoeninja } from "../background/Prices";
 import { useLeagues } from "@/web/background/Leagues";
@@ -161,6 +167,7 @@ import CheckPositionCircle from "./CheckPositionCircle.vue";
 import AppTitleBar from "@/web/ui/AppTitlebar.vue";
 import ItemQuickPrice from "@/web/ui/ItemQuickPrice.vue";
 import { PriceCheckWidget, WidgetSpec } from "../overlay/interfaces";
+import { priceCheckDefault } from "./default-settings";
 import { loadUltraLateItems } from "@/assets/data";
 import { useWindowArea } from "./window-area";
 import {
@@ -169,6 +176,7 @@ import {
   translateBy,
   withinReach,
 } from "@/web/ui/drag-title-bar";
+import FailedItemText from "./fallback/FailedItemText.vue";
 import ReloadTradeData from "./fallback/ReloadTradeData.vue";
 
 type ParseError = {
@@ -182,47 +190,14 @@ export default defineComponent({
   widget: {
     type: "price-check",
     instances: "single",
-    initInstance: (): PriceCheckWidget => {
-      return {
-        wmId: 0,
-        wmType: "price-check",
-        wmTitle: "",
-        wmWants: "hide",
-        wmZorder: "exclusive",
-        wmFlags: ["hide-on-blur", "menu::skip"],
-        showRateLimitState: false,
-        apiLatencySeconds: 2,
-        collapseListings: "api",
-        smartInitialSearch: true,
-        lockedInitialSearch: true,
-        activateStockFilter: false,
-        builtinBrowser: false,
-        hotkey: "D",
-        hotkeyHold: "Ctrl",
-        hotkeyLocked: "Ctrl + Alt + D",
-        showSeller: false,
-        searchStatRange: 10,
-        showCursor: true,
-        defaultAllSelected: false,
-        itemHoverTooltip: "keybind",
-        alwaysShowTier: false,
-        coreCurrency: "exalted",
-        currencyVolume: "both",
-        defaultCurrency: null,
-        listingType: "securable",
-        showItemCheck: false,
-        initialDelay: 48,
-        suggestedPrice: true,
-        expeditionPrices: false,
-        savedAugments: {},
-      };
-    },
+    initInstance: priceCheckDefault,
   } satisfies WidgetSpec,
   components: {
     AppTitleBar,
     CheckedItem,
     UnidentifiedResolver,
     BackgroundInfo,
+    BrowserWarning,
     BuiltInBrowser,
     RelatedItems,
     RateLimiterState,
@@ -230,6 +205,7 @@ export default defineComponent({
     ItemQuickPrice,
     UiErrorBox,
     UiPopover,
+    FailedItemText,
     ReloadTradeData,
   },
   props: {
@@ -400,16 +376,20 @@ export default defineComponent({
 
     const browser = shallowRef<InstanceType<typeof BuiltInBrowser>>();
 
-    function showBrowser(url: string) {
+    function openBrowser(url: string) {
       wm.setFlag(props.config.wmId, "has-browser", true);
       void nextTick(() => browser.value?.open(url)); // Nothing waits for the page to open
     }
 
+    const { isWarningShown, showPage, acceptWarning, dismissWarning } =
+      useBrowserWarning(() => props.config, openBrowser);
+
     function closeBrowser() {
+      dismissWarning();
       wm.setFlag(props.config.wmId, "has-browser", false);
     }
 
-    provide<(url: string) => void>("builtin-browser", showBrowser);
+    provide<(url: string) => void>("builtin-browser", showPage);
 
     const { t } = useI18n();
 
@@ -424,6 +404,10 @@ export default defineComponent({
       clickPosition,
       isBrowserShown,
       browser,
+      closeBrowser,
+      isWarningShown,
+      acceptWarning,
+      dismissWarning,
       closePriceCheck,
       title,
       stableOrbCost,

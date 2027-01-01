@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createSSRApp } from "vue";
+import { createSSRApp, nextTick } from "vue";
 import { renderToString } from "vue/server-renderer";
 import {
   makeConfigReactive,
@@ -7,15 +7,18 @@ import {
   setupTests,
 } from "@specs/vitest.setup";
 import type { DbQuery } from "@/web/background/Prices";
+import type { Config } from "@/web/Config";
 import { exchangeFrame, exchangeLines } from "./exchange";
 
 const WINDOWS = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Electron/44.9.3";
+const LINUX = "Mozilla/5.0 (X11; Linux x86_64) Electron/44.9.3";
+/** The price file: values in Divine Orbs, and none for that orb. */
 const PRICES: Record<string, number> = {
-  "Divine Orb": 1,
   "Chaos Orb": 1 / 26.5,
   "Exalted Orb": 1 / 299,
   "Orb of Alchemy": 1 / 53,
 };
+const ALCHEMY = "Orb of Alchemy";
 
 /** The game: the pair and the ratio that its window shows, and how often the page read it. */
 const game = vi.hoisted(() => ({
@@ -23,11 +26,13 @@ const game = vi.hoisted(() => ({
   ratio: "",
   readings: 0,
   failure: null as Error | null,
+  wait: null as Promise<void> | null,
 }));
 
 vi.mock("@/web/screen-reading/game-frame", () => ({
   readGameWindow: async () => {
     game.readings += 1;
+    await game.wait;
     if (game.failure) throw game.failure;
     return exchangeFrame();
   },
@@ -51,21 +56,30 @@ vi.mock("@/web/background/Prices", async (importOriginal) => ({
   }),
 }));
 
-async function start(userAgent = WINDOWS) {
+async function start({
+  userAgent = WINDOWS,
+  language = "en",
+}: { userAgent?: string; language?: Config["language"] } = {}) {
   vi.stubGlobal("navigator", { userAgent });
+  const { AppConfig } = await import("@/web/Config");
+  const config = AppConfig();
+  config.language = language;
+  config.screenReading = { ...config.screenReading, flipKey: "F7" };
   const { Host } = await import("@/web/background/IPC");
   Object.defineProperty(Host, "isElectron", {
     value: true,
     configurable: true,
   });
   (await import("@/web/background/TradeData")).connectTradeLists();
-  await (await import("@/assets/data")).init("en");
+  await (await import("@/assets/data")).init(language);
   const { useCurrencyFlip } = await import(
     "@/web/currency-flip/use-currency-flip"
   );
   const flip = useCurrencyFlip();
   return {
     ...flip,
+    config,
+    /** Presses the hotkey over the exchange with a pair. */
     async read(want: string, have: string, ratio: string) {
       game.pair = [want, have];
       game.ratio = ratio;
@@ -90,7 +104,7 @@ beforeEach(() => {
   setupTests();
   makeConfigReactive();
   setupFetchMock();
-  Object.assign(game, { readings: 0, failure: null });
+  Object.assign(game, { readings: 0, failure: null, wait: null });
   vi.stubGlobal("window", {
     innerWidth: 2560,
     innerHeight: 1440,
@@ -106,71 +120,256 @@ afterEach(() => {
 });
 
 describe("the hotkey that checks a currency flip", () => {
-  it("gives the best flip after the item was read against two currencies", async () => {
+  it("gives the best flip after the purchase and the sale, with one reading each", async () => {
     const { read, flips, problem, isShown } = await start();
     expect(isShown.value).toBe(false);
 
-    await read("Orb of Alchemy", "Chaos Orb", "2 : 1");
+    await read(ALCHEMY, "Chaos Orb", "2:1");
     expect(isShown.value).toBe(true);
     expect(problem.value).toBeNull();
     expect(flips.value).toEqual([]);
 
-    await read("Divine Orb", "Orb of Alchemy", "1 : 50");
+    await read("Divine Orb", ALCHEMY, "1:50");
+    expect(flips.value).toHaveLength(1);
     expect(flips.value[0]).toMatchObject({
       start: "Chaos Orb",
       end: "Divine Orb",
     });
     expect(flips.value[0].margin).toBeCloseTo(0.06);
     expect(game.readings).toBe(2);
-    const text = await panelText();
-    expect(text).toContain("Orb of Alchemy");
-    expect(text).toContain("+6.0%");
-    expect(text).toContain("1 div = 26.5 chaos (hourly price)");
-    expect(text).toMatch(
-      /Spend 50 chaos .*Buy about 100 Orb of Alchemy .*Sell for about 2 div .*Worth about 53 chaos .*Gain: \+3 chaos/,
-    );
   });
 
-  it("sells for Divine Orbs what Chaos Orbs bought, and never the other way round", async () => {
+  it("works in the language of the game", async () => {
+    const { read, item, flips } = await start({ language: "de" });
+    const { ITEM_BY_REF } = await import("@/assets/data");
+    const german = (name: string) => ITEM_BY_REF("ITEM", name)?.[0].name ?? "";
+    expect(german("Divine Orb")).not.toBe("Divine Orb");
+
+    await read(german(ALCHEMY), german("Chaos Orb"), "2:1");
+    expect(await panelText()).toContain(
+      `I Want: ${german("Divine Orb")} / ${german("Exalted Orb")}. I Have: ${german(ALCHEMY)}.`,
+    );
+    await read(german("Divine Orb"), german(ALCHEMY), "1:50");
+    expect(item.value).toBe(ALCHEMY);
+    expect(flips.value[0].margin).toBeCloseTo(0.06);
+  });
+
+  it("reads an item with a colon in its name", async () => {
+    const { read, item, problem } = await start();
+    await read("Zarokh's Reliquary Key: Temporalis", "Divine Orb", "1:2");
+
+    expect(problem.value).toBeNull();
+    expect(item.value).toBe("Zarokh's Reliquary Key: Temporalis");
+  });
+
+  it("keeps the item when the rate between two currencies is read", async () => {
+    const { read, item, flips } = await start();
+    await read(ALCHEMY, "Chaos Orb", "2:1");
+    await read("Divine Orb", ALCHEMY, "1:50");
+    await read("Divine Orb", "Chaos Orb", "1:25");
+    expect(item.value).toBe(ALCHEMY);
+    expect(flips.value[0].baseSource).toBe("opposite");
+    expect(flips.value[0].margin).toBeCloseTo(0);
+
+    await read("Chaos Orb", "Divine Orb", "24:1");
+    expect(flips.value[0].baseSource).toBe("read");
+    expect(flips.value[0].margin).toBeCloseTo(-0.04);
+  });
+
+  it("marks a ratio far from the usual price", async () => {
+    const { read, rates } = await start();
+    for (const ratio of ["20:1", "1:5"]) {
+      await read(ALCHEMY, "Chaos Orb", ratio);
+      expect(rates.value[0].isFarOff).toBe(true);
+    }
+    await read(ALCHEMY, "Chaos Orb", "2:1");
+    expect(rates.value).toHaveLength(1);
+    expect(rates.value[0].isFarOff).toBe(false);
+
+    // The sale comes after the purchase
+    await read("Divine Orb", ALCHEMY, "1:530");
+    expect(rates.value[1].isFarOff).toBe(true);
+    await read("Divine Orb", ALCHEMY, "1:50");
+    expect(rates.value[1].isFarOff).toBe(false);
+    // The file has no price for it, so nothing says what is usual
+    await read("Orb of Chance", "Chaos Orb", "1000:1");
+    expect(rates.value[0].isFarOff).toBe(false);
+  });
+
+  it("drops the ratio of a pair whose new one it cannot read", async () => {
+    const { read, rates, problem } = await start();
+    await read(ALCHEMY, "Chaos Orb", "2:1");
+    await read("Divine Orb", ALCHEMY, "1:50");
+    await read(ALCHEMY, "Chaos Orb", "");
+    expect(problem.value?.text).toBe("currency_flip.no_ratio");
+    expect(rates.value.map(({ want }) => want)).toEqual(["Divine Orb"]);
+  });
+
+  it.each([
+    [15 * 60_000 - 1, 1],
+    [15 * 60_000, 0],
+  ])("after %d ms, uses %d flips of an old ratio", async (age, count) => {
     const { read, flips } = await start();
-    await read("Orb of Alchemy", "Chaos Orb", "1 : 2");
-    expect(await panelText()).toContain(
-      "I Want: Divine Orb / Exalted Orb. I Have: Orb of Alchemy.",
-    );
-    await read("Divine Orb", "Orb of Alchemy", "1 : 14.71");
-    expect(flips.value.map(({ start, end }) => [start, end])).toEqual([
-      ["Chaos Orb", "Divine Orb"],
-    ]);
-    const text = await panelText();
-    expect(text).toMatch(/Buy: 1 Orb of Alchemy : 2 chaos/);
-    expect(text).toMatch(/Sell: 1 div : 14.71 Orb of Alchemy/);
+    await read(ALCHEMY, "Chaos Orb", "2:1");
+    await vi.advanceTimersByTimeAsync(age);
+    await read("Divine Orb", ALCHEMY, "1:50");
+    expect(flips.value).toHaveLength(count);
   });
 
-  it("buys Perfect Orbs of Augmentation with Exalted Orbs and sells them for Chaos Orbs", async () => {
-    const { read, item } = await start();
-    const augs = "Perfect Orb of Augmentation";
-    await read(augs, "Exalted Orb", "1 : 20");
+  it("uses no ratio of another league, also one that was being read", async () => {
+    const { read, rates, flips, isShown, config } = await start();
+    config.leagueId = "Standard";
+    await read(ALCHEMY, "Chaos Orb", "2:1");
+    let give = () => {};
+    game.wait = new Promise((resolve) => (give = resolve));
+    const late = read("Divine Orb", ALCHEMY, "1:50");
+    config.leagueId = "Hardcore";
+    await nextTick();
+    expect(isShown.value).toBe(false);
+    give();
+    await late;
+
+    expect(rates.value).toEqual([]);
+    expect(flips.value).toEqual([]);
+    config.leagueId = "Standard";
+    expect(flips.value).toHaveLength(1);
+  });
+
+  it.each([
+    ["Doryani", "Chaos Orb", "1:2", "currency_flip.no_exchange"],
+    [ALCHEMY, "Chaos Orb", "", "currency_flip.no_ratio"],
+    [ALCHEMY, "Chaos Orb", "1:1.234", "currency_flip.no_ratio"],
+    [ALCHEMY, "Orb of Chance", "1:2", "currency_flip.no_base"],
+  ])(
+    "says why %s for %s at '%s' gives nothing",
+    async (want, have, ratio, text) => {
+      const { read, problem, flips, place } = await start();
+      await read(want, have, ratio);
+      expect(place.value === null).toBe(text.endsWith("no_exchange"));
+      expect(problem.value).toEqual({ text });
+      expect(flips.value).toEqual([]);
+    },
+  );
+
+  it("shows why a reading failed, and can read again", async () => {
+    const { read, problem } = await start();
+    game.failure = new Error("no picture");
+    await read(ALCHEMY, "Chaos Orb", "2:1");
+    expect(problem.value).toEqual({
+      text: "screen_reading.failed",
+      error: "no picture",
+    });
     expect(await panelText()).toContain(
-      `I Want: Chaos Orb / Divine Orb. I Have: ${augs}.`,
+      "Could not read the screen: no picture",
     );
-    await read("Chaos Orb", augs, "2 : 1");
-    expect(item.value).toBe(augs);
+    game.failure = null;
+    await read(ALCHEMY, "Chaos Orb", "2:1");
+    expect(problem.value).toBeNull();
+  });
+
+  it("reads nothing outside Windows", async () => {
+    const { read, problem } = await start({ userAgent: LINUX });
+    await read(ALCHEMY, "Chaos Orb", "2:1");
+    expect(problem.value).toEqual({ text: "currency_flip.windows_only" });
+    expect(game.readings).toBe(0);
+  });
+
+  it("ignores a press while it reads", async () => {
+    const { press, read, rates } = await start();
+    const first = read(ALCHEMY, "Chaos Orb", "2:1");
+    await press();
+    await first;
+    expect(game.readings).toBe(1);
+    expect(rates.value).toHaveLength(1);
+  });
+});
+
+describe("the panel of a currency flip", () => {
+  it("goes at a press without the exchange, says why at the next one, and has its ratios again after", async () => {
+    const { read, rates, problem, isShown } = await start();
+    await read(ALCHEMY, "Chaos Orb", "2:1");
+    await read("Doryani", "Stash", "");
+    expect(isShown.value).toBe(false);
+
+    await read("Doryani", "Stash", "");
+    expect(isShown.value).toBe(true);
+    expect(problem.value?.text).toBe("currency_flip.no_exchange");
+    await read("Doryani", "Stash", "");
+    expect(isShown.value).toBe(false);
+
+    await read("Divine Orb", ALCHEMY, "1:50");
+    expect(isShown.value).toBe(true);
+    expect(rates.value).toHaveLength(2);
+  });
+
+  it("goes 90 seconds after the last press", async () => {
+    const { read, isShown } = await start();
+    await read(ALCHEMY, "Chaos Orb", "2:1");
+    await vi.advanceTimersByTimeAsync(60_000);
+    await read("Divine Orb", ALCHEMY, "1:50");
+    await vi.advanceTimersByTimeAsync(89_999);
+    expect(isShown.value).toBe(true);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(isShown.value).toBe(false);
+  });
+
+  it("goes when the user removes the hotkey or turns the price overlay off", async () => {
+    const { read, isShown, config } = await start();
+    await read(ALCHEMY, "Chaos Orb", "2:1");
+    config.priceOverlay = false;
+    await nextTick();
+    expect(isShown.value).toBe(false);
+
+    config.priceOverlay = true;
+    await read(ALCHEMY, "Chaos Orb", "2:1");
+    expect(isShown.value).toBe(true);
+    config.screenReading = { ...config.screenReading, flipKey: null };
+    await nextTick();
+    expect(isShown.value).toBe(false);
+  });
+
+  it("shows each step of the best flip, and where the last rate is from", async () => {
+    const { read } = await start();
+    await read(ALCHEMY, "Chaos Orb", "2:1");
+    await read("Divine Orb", ALCHEMY, "1:50");
     const text = await panelText();
-    // 2 chaos are worth 2 * 299 / 26.5 exalted
-    expect(text).toContain("+12.8% worth it");
+    expect(text).toMatch(/Buy: 2 Orb of Alchemy : 1 chaos/);
+    expect(text).toMatch(/Sell: 1 div : 50 Orb of Alchemy/);
     expect(text).toMatch(
-      /Spend 20 ex .*Buy about 1 Perfect Orb of Augmentation .*Sell for about 2 chaos .*Worth about 22.57 ex/,
+      /\+6\.0% worth it Spend 50 chaos Buy about 100 Orb of Alchemy Sell for about 2 div Worth about 53 chaos 1 div = 26\.5 chaos \(hourly price\) Gain: \+3 chaos/,
     );
+    expect(text).toContain("To close: Esc, or F7 with the exchange closed.");
     expect(text).not.toContain("Other routes:");
+
+    await read("Divine Orb", "Chaos Orb", "1:25");
+    expect(await panelText()).toMatch(
+      /Rate: 1 div : 25 chaos .*0\.0% no flip .*1 div = 25 chaos \(from the opposite direction\) Gain: 0 chaos/,
+    );
+    await read("Chaos Orb", "Divine Orb", "24:1");
+    expect(await panelText()).toMatch(
+      /-4\.0% no flip .*1 div = 24 chaos Gain: -2 chaos/,
+    );
+  });
+
+  it("names the trade to read next", async () => {
+    const { read } = await start();
+    await read(ALCHEMY, "Chaos Orb", "2:1");
+    expect(await panelText()).toContain(
+      "Now the sale. I Want: Divine Orb / Exalted Orb. I Have: Orb of Alchemy. Then press F7.",
+    );
+    await read("Chaos Orb", "Orb of Chance", "1:3");
+    expect(await panelText()).toContain(
+      "Now the purchase. I Want: Orb of Chance. I Have: Divine Orb / Exalted Orb. Then press F7.",
+    );
   });
 
   it("lists the other routes under the best one", async () => {
     const { read } = await start();
-    await read("Orb of Alchemy", "Exalted Orb", "1 : 5");
-    await read("Chaos Orb", "Orb of Alchemy", "1 : 2.2");
-    await read("Divine Orb", "Orb of Alchemy", "1 : 50");
+    await read(ALCHEMY, "Exalted Orb", "1:5");
+    await read("Chaos Orb", ALCHEMY, "1:2.2");
+    await read("Divine Orb", ALCHEMY, "1:50");
     const text = await panelText();
-    expect(text).toMatch(/\+19.6% worth it .*Sell for about \S+ div/);
+    expect(text).toMatch(/\+19\.6% worth it .*Sell for about \S+ div/);
     expect(text).toContain(
       "Other routes: Buy with ex, sell for chaos: +2.6% marginal",
     );
@@ -178,100 +377,11 @@ describe("the hotkey that checks a currency flip", () => {
 
   it("says that the item has no ratio after one that it could not read", async () => {
     const { read } = await start();
-    await read("Orb of Alchemy", "Chaos Orb", "");
-    await read("Divine Orb", "Chaos Orb", "1 : 25");
+    await read(ALCHEMY, "Chaos Orb", "");
+    await read("Divine Orb", "Chaos Orb", "1:25");
     const text = await panelText();
     expect(text).toContain("No ratio of this item was read yet.");
+    expect(text).toContain("Rate: 1 div : 25 chaos");
     expect(text).not.toContain("Now the");
-    expect(text).toContain("1 div = 25 chaos (from the opposite direction)");
-  });
-
-  it("keeps the item when the rate between two currencies is read", async () => {
-    const { read, item, flips } = await start();
-    await read("Orb of Alchemy", "Chaos Orb", "2 : 1");
-    await read("Divine Orb", "Orb of Alchemy", "1 : 50");
-    await read("Divine Orb", "Chaos Orb", "1 : 25");
-    expect(item.value).toBe("Orb of Alchemy");
-    expect(flips.value[0].baseSource).toBe("opposite");
-    expect(flips.value[0].margin).toBeCloseTo(0);
-  });
-
-  it("marks a ratio far from the usual price", async () => {
-    const { read, rates } = await start();
-    await read("Orb of Alchemy", "Chaos Orb", "20 : 1");
-    expect(rates.value[0].isFarOff).toBe(true);
-    await read("Orb of Alchemy", "Chaos Orb", "2 : 1");
-    expect(rates.value).toHaveLength(1);
-    expect(rates.value[0].isFarOff).toBe(false);
-  });
-
-  it("drops a ratio after 15 minutes, and hides the panel after 90 seconds", async () => {
-    const { read, flips, isShown } = await start();
-    await read("Orb of Alchemy", "Chaos Orb", "2 : 1");
-    await vi.advanceTimersByTimeAsync(90_000);
-    expect(isShown.value).toBe(false);
-    await vi.advanceTimersByTimeAsync(15 * 60_000);
-    await read("Divine Orb", "Orb of Alchemy", "1 : 50");
-    expect(flips.value).toEqual([]);
-  });
-
-  it("forgets the ratios of another league", async () => {
-    const { read, rates, isShown } = await start();
-    await read("Orb of Alchemy", "Chaos Orb", "2 : 1");
-    const config = await import("@/web/Config");
-    config.AppConfig().leagueId = "Another league";
-    await (await import("vue")).nextTick();
-    expect(rates.value).toEqual([]);
-    expect(isShown.value).toBe(false);
-  });
-
-  it.each([
-    ["Doryani", "Chaos Orb", "1 : 2", "no_exchange"],
-    ["Orb of Alchemy", "Chaos Orb", "", "no_ratio"],
-    ["Orb of Alchemy", "Orb of Chance", "1 : 2", "no_base"],
-  ])(
-    "says why %s for %s at %s gives nothing",
-    async (want, have, ratio, text) => {
-      const { read, problem, flips, place } = await start();
-      await read(want, have, ratio);
-      expect(place.value === null).toBe(text === "no_exchange");
-      expect(problem.value?.text).toBe(text);
-      expect(await panelText()).toContain("To close: Esc, or");
-      expect(flips.value).toEqual([]);
-    },
-  );
-
-  it("closes the panel at a press without the exchange, and says why at the next one", async () => {
-    const { read, rates, problem, isShown } = await start();
-    await read("Orb of Alchemy", "Chaos Orb", "2 : 1");
-    await read("Doryani", "Stash", "");
-    expect(isShown.value).toBe(false);
-
-    await read("Doryani", "Stash", "");
-    expect(isShown.value).toBe(true);
-    expect(problem.value?.text).toBe("no_exchange");
-    await read("Doryani", "Stash", "");
-    expect(isShown.value).toBe(false);
-
-    await read("Orb of Alchemy", "Chaos Orb", "2 : 1");
-    expect(isShown.value).toBe(true);
-    expect(rates.value).toHaveLength(1);
-  });
-
-  it("shows a failed reading, and can read again", async () => {
-    const { read, problem } = await start();
-    game.failure = new Error("no picture");
-    await read("Orb of Alchemy", "Chaos Orb", "2 : 1");
-    expect(problem.value).toEqual({ text: "failed", error: "no picture" });
-    game.failure = null;
-    await read("Orb of Alchemy", "Chaos Orb", "2 : 1");
-    expect(problem.value).toBeNull();
-  });
-
-  it("reads nothing outside Windows", async () => {
-    const { read, problem } = await start("Mozilla/5.0 (X11; Linux x86_64)");
-    await read("Orb of Alchemy", "Chaos Orb", "2 : 1");
-    expect(problem.value?.text).toBe("windows_only");
-    expect(game.readings).toBe(0);
   });
 });

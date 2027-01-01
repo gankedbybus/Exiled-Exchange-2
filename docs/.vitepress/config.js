@@ -20,7 +20,7 @@ export default defineConfig({
     }
   },
   themeConfig: {
-    appVersion: '0.28.0',
+    appVersion: '1.2.0',
     // The Docs workflow sets these to the published versions, since appVersion changes before its release is out
     downloadVersion: process.env.DOWNLOAD_VERSION,
     macVersion: process.env.MAC_VERSION,
@@ -32,6 +32,11 @@ export default defineConfig({
         text: 'GitHub',
         color: '#181717',
         link: 'https://github.com/davidcristian/Kalandra'
+      },
+      {
+        text: 'Discord',
+        color: '#5865F2',
+        link: 'https://kalandra.ashoal.com/discord'
       }
     ],
     sidebar: [
@@ -40,7 +45,8 @@ export default defineConfig({
         items: [
           { text: 'Download', link: '/download' },
           { text: 'Quick start', link: '/quick-start' },
-          { text: 'Features', link: '/features' }
+          { text: 'Features', link: '/features' },
+          { text: 'Linux', link: '/linux' }
         ]
       },
       {
@@ -48,6 +54,7 @@ export default defineConfig({
         items: [
           { text: 'Price check', link: '/price-check' },
           { text: 'Estimated value', link: '/suggested-price' },
+          { text: 'Sign in with Discord', link: '/sign-in' },
           { text: 'Item info', link: '/item-info' },
           { text: 'Map check', link: '/map-check' },
           { text: 'Private leagues', link: '/private-leagues' }
@@ -59,9 +66,10 @@ export default defineConfig({
           { text: 'Widgets', link: '/widgets' },
           { text: 'Stash search', link: '/stash-search' },
           { text: 'Stash prices', link: '/stash-prices' },
+          { text: 'Stash prices in a browser', link: '/browser-extension' },
           { text: 'Expedition prices', link: '/expedition-prices' },
-          { text: 'Currency flip', link: '/currency-flip' },
           { text: 'Ritual prices', link: '/ritual-prices' },
+          { text: 'Currency flip', link: '/currency-flip' },
           { text: 'XP tracker', link: '/xp-tracker' },
           { text: 'Extra widgets', link: '/extra-widgets' },
           { text: 'Chat commands', link: '/chat-commands' },

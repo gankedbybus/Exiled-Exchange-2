@@ -72,8 +72,7 @@ import TradeLinks from "./trade/TradeLinks.vue";
 import { apiToSatisfySearch } from "./trade/common";
 import PriceTrend from "./trends/PriceTrend.vue";
 import FiltersBlock from "./filters/FiltersBlock.vue";
-import { createPresets } from "./filters/create-presets";
-import { openBaseItemTab } from "./filters/opening-tab";
+import { createWindowPresets } from "./filters/opening-tab";
 import StackValue from "./stack-value/StackValue.vue";
 import FilterName from "./filters/FilterName.vue";
 import Tip from "../help/Tip.vue";
@@ -117,7 +116,7 @@ export default defineComponent({
     const widget = computed(() => priceCheckConfig());
     const leagues = useLeagues();
 
-    const presets = ref<ReturnType<typeof createPresets> | null>(null);
+    const presets = ref<ReturnType<typeof createWindowPresets> | null>(null);
     const activePreset = computed(() => {
       const preset = presets.value?.presets.find(
         (preset) => preset.id === presets.value?.active,
@@ -141,7 +140,7 @@ export default defineComponent({
         const prevCurrency =
           presets.value != null ? itemFilters.value.trade.currency : undefined;
 
-        const created = createPresets(
+        presets.value = createWindowPresets(
           item,
           presetOptions({
             league: leagues.selectedId.value ?? "",
@@ -151,7 +150,6 @@ export default defineComponent({
             ),
           }),
         );
-        presets.value = openBaseItemTab(item, created);
 
         if (
           (!props.advancedCheck && !widget.value.smartInitialSearch) ||

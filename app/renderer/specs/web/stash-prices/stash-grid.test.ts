@@ -3,7 +3,6 @@ import {
   frameMapping,
   type GridCorrection,
   gridInFrame,
-  needsQuad,
   sampleArea,
   scaleGrid,
   stashGrid,
@@ -41,6 +40,18 @@ describe("stashGrid", () => {
       top: 161,
       cell: 26.25,
     });
+  });
+
+  it("adds the black bar unless the correction already moved the grid past it", () => {
+    // A window of 3840 by 1080 has a bar of 624 pixels on each side
+    const wide: Viewport = { width: 3840, height: 1080, dpr: 1 };
+    const leftWith = (left: number) =>
+      stashGrid(wide, NORMAL_TAB, { ...NONE, left }).left;
+
+    expect(leftWith(0)).toBe(624 + 17);
+    expect(leftWith(312)).toBe(624 + 17 + 312);
+    expect(leftWith(313)).toBe(17 + 313);
+    expect(leftWith(624)).toBe(17 + 624);
   });
 
   it("adds a correction in pixels of the game window, which are CSS pixels times the scale", () => {
@@ -137,12 +148,11 @@ describe("the grid of the controller layout", () => {
 });
 
 describe("the grid of the controller layout beside 16:9", () => {
-  const at = (width: number, controller: boolean, blackBar = 0) =>
+  const at = (width: number, controller: boolean) =>
     stashGrid(
       { width, height: 2091, dpr: 1 },
       { quad: false, folder: false, controller },
       NONE,
-      blackBar,
     );
 
   // The game's lines in a screenshot of a game of 3838 x 2091 pixels
@@ -156,19 +166,12 @@ describe("the grid of the controller layout beside 16:9", () => {
   it("moves with the width of the game's picture, without its black bars", () => {
     const moved = at(4238, true).left - at(3838, true).left;
     expect(moved).toBeCloseTo(0.43 * 400);
-    expect(at(4038, true, 100).left).toBeCloseTo(at(3838, true).left + 100);
+    // The widest picture, then the same one with a bar of 100 pixels on each side
+    const widest = (2091 * 12) / 5;
+    expect(at(widest + 200, true).left).toBeCloseTo(
+      at(widest, true).left + 100,
+    );
     expect(at(4238, false).left).toBeCloseTo(at(3838, false).left);
-  });
-});
-
-describe("needsQuad", () => {
-  it("needs a quad tab for an item that reaches past the 12th column or row", () => {
-    expect(needsQuad([])).toBe(false);
-    expect(needsQuad([{ x: 11, y: 11, w: 1, h: 1 }])).toBe(false);
-    expect(needsQuad([{ x: 10, y: 9, w: 2, h: 3 }])).toBe(false);
-    expect(needsQuad([{ x: 11, y: 0, w: 2, h: 1 }])).toBe(true);
-    expect(needsQuad([{ x: 0, y: 10, w: 1, h: 3 }])).toBe(true);
-    expect(needsQuad([{ x: 23, y: 23, w: 1, h: 1 }])).toBe(true);
   });
 });
 

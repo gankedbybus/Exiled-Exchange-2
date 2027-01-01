@@ -1,5 +1,6 @@
 /** Places the grid of the Favours window of a Ritual, whose cells are those of a normal tab. */
 
+import { wideWindowBar } from "@ipc/black-bar";
 import type { Grid, Viewport } from "./stash-grid";
 
 /** The cells of the window. */
@@ -33,7 +34,10 @@ export function ritualGrid(
 ): Grid {
   const { left, top } = controller ? CONTROLLER : KEYBOARD;
   return {
-    left: fromMiddle ? width / 2 - (MIDDLE - left) * height : left * height,
+    // A place counted from the left starts after the black bar
+    left: fromMiddle
+      ? width / 2 - (MIDDLE - left) * height
+      : wideWindowBar({ width, height }) + left * height,
     top: top * height,
     cell: CELL * height,
   };

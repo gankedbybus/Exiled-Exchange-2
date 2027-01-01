@@ -171,7 +171,7 @@
       <form @submit.prevent="handleStatsSubmit">
         <filter-modifier
           v-for="filter of filteredStats"
-          :key="filter.tag + '/' + filter.text"
+          :key="[filter.tag, filter.text, filter.tradeId].join('/')"
           :filter="filter"
           :item="item"
           :show-sources="showFilterSources"
@@ -241,6 +241,7 @@
         >
       </div>
     </div>
+    <dps-range :item="item" />
   </div>
 </template>
 
@@ -260,6 +261,7 @@ import FilterModifier from "./FilterModifier.vue";
 import FilterBtnNumeric from "./FilterBtnNumeric.vue";
 import FilterBtnLogical from "./FilterBtnLogical.vue";
 import UnknownModifier from "./UnknownModifier.vue";
+import DpsRange from "../dps-range/DpsRange.vue";
 import { ItemFilters, StatFilter } from "./interfaces";
 import {
   ParsedItem,
@@ -282,6 +284,7 @@ export default defineComponent({
     FilterBtnLogical,
     ItemEditorV2,
     UnknownModifier,
+    DpsRange,
     Popover,
     UiToggle,
   },

@@ -17,6 +17,7 @@ export default {
   TALISMAN_TIER: 'タリスマンティア: ',
   GEM_LEVEL: 'レベル: ',
   STACK_SIZE: 'スタック数: ',
+  EXPEDITION_REWARD: 'x ',
   SOCKETS: 'ソケット: ',
   QUALITY: '品質: ',
   PHYSICAL_DAMAGE: '物理ダメージ: ',
@@ -112,7 +113,8 @@ export default {
   METAMORPH_HEART: /^.* Heart$/,
   // [Manual]
   METAMORPH_LIVER: /^.* Liver$/,
-  MODIFIER_LINE: /^(?<type>[^"]+)(?:\s+"(?<name>[^"]*)")?(?:\s*\(ティア: (?<tier>\d+)\))?(?:\s*\(ランク: (?<rank>\d+)\))?$/,
+  // [Override]
+  MODIFIER_LINE: /^(?<type>[^"「]+?)(?:\s*["「](?<name>[^"」]*)["」])?(?:\s*\(ティア: (?<tier>\d+)\))?(?:\s*\(ランク: (?<rank>\d+)\))?$/,
   MODIFIER_INCREASED: /^(.*)%増加$/,
   EATER_IMPLICIT: /^世界を喰らう者 暗黙モッド 「(?<rank>.+)」$/,
   EXARCH_IMPLICIT: /^灼熱の代行者 暗黙モッド 「(?<rank>.+)」$/,

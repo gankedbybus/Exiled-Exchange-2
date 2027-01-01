@@ -1,16 +1,9 @@
 import { computed, type WritableComputedRef } from "vue";
 import type { Config } from "@/web/Config";
+import { boundButtons } from "@/web/controller/bindings";
 import type { PriceCheckWidget } from "@/web/overlay/widgets";
-import {
-  disableWidget,
-  enableWidget,
-  findWidget,
-  requireWidget,
-} from "@/web/settings/utils";
-import {
-  setStashPricesEnabled,
-  type StashPricesWidget,
-} from "@/web/stash-prices/widget";
+import { findWidget, requireWidget } from "@/web/settings/utils";
+import type { StashPricesWidget } from "@/web/stash-prices/widget";
 
 /** Which prices the overlay can show over the game. */
 export interface OverlayPrices {
@@ -40,6 +33,15 @@ export function overlayPrices(config: Config): OverlayPrices {
     : { stash: false, expedition: false, ritual: false };
 }
 
+/** Returns whether the user can check a currency flip: with a hotkey or controller buttons, while the price overlay is on. */
+export function isFlipOn(
+  config: Pick<Config, "controller" | "priceOverlay" | "screenReading">,
+): boolean {
+  const buttons = boundButtons(config.controller, "read-exchange");
+  const isSet = config.screenReading.flipKey !== null || buttons.length > 0;
+  return config.priceOverlay && isSet;
+}
+
 /** Returns the switch of the price overlay. The first time it goes on, with no prices chosen, it turns all of them on. */
 export function priceOverlayModel(
   getConfig: () => Config,
@@ -55,12 +57,8 @@ export function priceOverlayModel(
         priceCheck.expeditionPrices = true;
         config.ritualPrices = true;
         // Stash prices need the estimated value
-        if (stash) setStashPricesEnabled(stash, priceCheck.suggestedPrice);
+        if (stash) stash.enabled = priceCheck.suggestedPrice;
       }
-      if (!stash) return;
-      // The main button bar has a button for stash prices only while they are on
-      if (value && stash.enabled) enableWidget(stash);
-      else disableWidget(stash);
     },
   });
 }

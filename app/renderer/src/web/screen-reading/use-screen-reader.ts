@@ -1,6 +1,7 @@
 import { createGlobalState } from "@vueuse/core";
 import { computed, shallowRef, watch } from "vue";
 import {
+  MODE_BUTTON,
   OPEN_BUTTON,
   READ_EXCHANGE_TARGET,
   READ_SCREEN_TARGET,
@@ -8,9 +9,10 @@ import {
   type ShownReading,
 } from "@ipc/screen-reading";
 import { AppConfig } from "@/web/Config";
+import { useAppraiser } from "@/web/appraiser/use-appraiser";
 import { boundButtons } from "@/web/controller/bindings";
+import { queueBlocks } from "@/web/appraiser/queue-block";
 import { Host } from "@/web/background/IPC";
-import { logToMain } from "@/web/background/log-to-main";
 import {
   isHideout,
   isLogbook,
@@ -23,16 +25,15 @@ import {
   hasButton,
   useExpeditionPrices,
 } from "@/web/expedition-prices/use-expedition-prices";
-import { requireWidget } from "@/web/settings/utils";
 import { useStashDetector } from "@/web/stash-prices/use-stash-detector";
 import { useStashHighlights } from "@/web/stash-prices/use-stash-highlights";
-import { usesPicture } from "@/web/stash-prices/picture-mode";
 import { usePricingMode } from "@/web/stash-prices/use-pricing-mode";
-import { useStashReader } from "@/web/stash-prices/use-stash-reader";
-import type { StashPricesWidget } from "@/web/stash-prices/widget";
 import { canCapture } from "./can-capture";
 import { openButton } from "./open-button";
 import { overlayPrices } from "./price-overlay";
+import { readOpenTab } from "./read-open-tab";
+import { readingFailure } from "./reading-failure";
+import type { ScreenNote } from "./screen-note";
 import { useControllerPrices } from "./use-controller-prices";
 import { useViewport } from "./viewport";
 import { readGameWindow } from "./game-frame";
@@ -43,46 +44,35 @@ export const REMINDER_MS = 5000;
 /** How long the note about a key press that showed nothing stays. */
 export const RESULT_MS = 8000;
 
-/** A short text at the right edge of the overlay. */
-export interface ScreenNote {
-  /** The key of its text. */
-  text:
-    | "screen_reading.press_stash"
-    | "screen_reading.press_remnant"
-    | "screen_reading.no_tab"
-    | "screen_reading.no_panel"
-    | "screen_reading.nothing_found"
-    | "screen_reading.failed";
-  error?: string;
-}
+/** How long the note about blocked searches stays after the last one. */
+export const BLOCKED_MS = 10_000;
 
-/** What the player's area can show, or null when the area is not known. */
+/** What the player's area can show, or null when the area is not certain. */
 type Place = "stash" | "expedition" | null;
 
 /** Returns the app's one handler of the hotkey that reads the game window: one reading per key press, and none without one. */
 export const useScreenReader = createGlobalState(() => {
-  const { area, handleLastArea } = useClientLog();
-  const reader = useStashReader();
+  const { area, isLive, handleLastArea } = useClientLog();
   const detector = useStashDetector();
   const expedition = useExpeditionPrices();
   const flip = useCurrencyFlip();
   const highlights = useStashHighlights();
   const pricingMode = usePricingMode();
+  const appraiser = useAppraiser();
   const viewport = useViewport();
   const askedByController = useControllerPrices();
   const note = shallowRef<ScreenNote | null>(null);
   let noteTimer: ReturnType<typeof setTimeout> | undefined;
   const reading = shallowRef(false);
 
-  const stash = () =>
-    requireWidget<StashPricesWidget>("stash-prices", AppConfig());
+  const stashOn = () => overlayPrices(AppConfig()).stash;
   const rewardsOn = () => overlayPrices(AppConfig()).expedition && canCapture();
   // The last area stays in `area` after the user turns the log off, so it counts only while the log is read
   const knownArea = () => (AppConfig().readClientLog ? area.value : null);
 
   function place(): Place {
     const current = knownArea();
-    if (current === null) return null;
+    if (current === null || !isLive.value) return null;
     return isTownOrHideout(current) ? "stash" : "expedition";
   }
 
@@ -91,9 +81,8 @@ export const useScreenReader = createGlobalState(() => {
     const here = place();
     return {
       wantsRewards: rewardsOn() && here !== "stash",
-      wantsRitual:
-        overlayPrices(AppConfig()).ritual && canCapture() && here !== "stash",
-      wantsStash: overlayPrices(AppConfig()).stash && here !== "expedition",
+      wantsRitual: overlayPrices(AppConfig()).ritual && here !== "stash",
+      wantsStash: stashOn() && here !== "expedition",
     };
   }
 
@@ -115,38 +104,44 @@ export const useScreenReader = createGlobalState(() => {
   async function read(): Promise<ScreenNote | null> {
     const { wantsRewards, wantsRitual, wantsStash } = wanted();
     if (!wantsRewards && !wantsRitual && !wantsStash) return null;
-    const seesStash =
-      overlayPrices(AppConfig()).stash &&
-      stash().captureEnabled &&
-      canCapture();
-    const hadRewards = expedition.rows.value.length > 0;
-    const usesFrame = wantsRewards || wantsRitual || (wantsStash && seesStash);
-    const frame = usesFrame ? await readGameWindow() : null;
-    if (frame && wantsRewards && (await expedition.read(frame))) return null;
-    if (frame && wantsRitual && detector.showRitual(frame)) return null;
-    // The log can be that of another install, so a frame without the rest is also searched for the stash in a map
-    const seen =
-      wantsStash || seesStash
-        ? detector.show(seesStash ? frame : null)
-        : "no-grid";
-    if (seen === "tab") {
-      if (!usesPicture()) reader.tabOpened();
+    if (!canCapture()) {
+      detector.showWithoutPicture(
+        !wantsStash,
+        wantsStash ? appraiser.tabWithoutPicture() : undefined,
+      );
       return null;
     }
-    if (seen === "no-grid") {
-      if (hadRewards) return null;
-      return {
-        text:
-          wantsRitual || (wantsRewards && wantsStash)
-            ? "screen_reading.nothing_found"
-            : wantsRewards
-              ? "screen_reading.no_panel"
-              : "screen_reading.no_tab",
-      };
+    const hadRewards = expedition.rows.value.length > 0;
+    const frame = await readGameWindow();
+    if (wantsRewards && (await expedition.read(frame))) return null;
+    if (wantsRitual && detector.showRitual(frame)) return null;
+    // The log can be that of another install, so a frame without the rest is also searched for the stash in a map
+    if (stashOn() && detector.show(frame)) return null;
+    if (hadRewards) return null;
+    return {
+      text:
+        wantsRitual || (wantsRewards && wantsStash)
+          ? "screen_reading.nothing_found"
+          : wantsRewards
+            ? "screen_reading.no_panel"
+            : "screen_reading.no_tab",
+    };
+  }
+
+  /** Runs one reading, shows the note that it returns or why it failed, and returns whether it found something. */
+  async function runReading(run: () => Promise<ScreenNote | null>) {
+    reading.value = true;
+    note.value = null;
+    try {
+      const missing = await run();
+      if (missing) showNote(missing, RESULT_MS);
+      return missing === null;
+    } catch (error) {
+      showNote(readingFailure(error), RESULT_MS);
+      return false;
+    } finally {
+      reading.value = false;
     }
-    // The items can have changed since the last check
-    reader.tabOpened(1);
-    return null;
   }
 
   async function press(byController = false) {
@@ -156,19 +151,23 @@ export const useScreenReader = createGlobalState(() => {
       detector.hide();
       return;
     }
-    reading.value = true;
-    note.value = null;
-    try {
+    await runReading(async () => {
       const missing = await read();
       askedByController(byController);
-      if (missing) showNote(missing, RESULT_MS);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      logToMain("warn", `Cannot read the game window: ${message}`);
-      showNote({ text: "screen_reading.failed", error: message }, RESULT_MS);
-    } finally {
-      reading.value = false;
-    }
+      return missing;
+    });
+  }
+
+  /** Turns the pricing mode on for the tab that is open now. */
+  async function startPricing(canRead: boolean) {
+    if (reading.value || pricingMode.isOn.value) return;
+    const isRead =
+      !canRead ||
+      !canCapture() ||
+      (await runReading(async () =>
+        (await readOpenTab()) ? null : { text: "screen_reading.no_tab" },
+      ));
+    if (isRead) pricingMode.press(MODE_BUTTON);
   }
 
   const buttonRows = computed(() =>
@@ -212,7 +211,7 @@ export const useScreenReader = createGlobalState(() => {
       };
     }
     const buttons = button.value ? [onScreen(button.value)] : [];
-    // The panel of the flip check stays while the player picks another pair, and Escape closes it
+    // The panel of a flip stays while the player picks the next pair
     return buttons.length > 0 || flip.isShown.value
       ? { buttons, closeOnClick: false, closeOnWheel: "never" }
       : null;
@@ -226,13 +225,17 @@ export const useScreenReader = createGlobalState(() => {
     handleLastArea(line);
   });
   Host.onEvent("MAIN->OVERLAY::close-reading", close);
-  Host.onEvent("MAIN->OVERLAY::reading-button", ({ id }) => {
+  Host.onEvent("MAIN->OVERLAY::reading-button", ({ id, canRead }) => {
     if (id === OPEN_BUTTON) {
       void press(); // press() handles its own failure
       return;
     }
+    if (id === MODE_BUTTON) {
+      void startPricing(canRead); // runReading() handles its failure
+      return;
+    }
     const clicked = buttonRows.value.find((button) => button.id === id);
-    if (clicked) expedition.searchRow(clicked.index);
+    if (clicked) expedition.searchRow(clicked.index, "click");
     else pricingMode.press(id);
   });
 
@@ -240,6 +243,18 @@ export const useScreenReader = createGlobalState(() => {
     pricingMode.copied(copy);
   });
 
+  watch(queueBlocks, (count) => {
+    // Once per start, and a block while the note shows only makes it stay longer
+    const text = "appraiser.blocked";
+    if (count === 1 || note.value?.text === text)
+      showNote({ text }, BLOCKED_MS);
+  });
+  watch(appraiser.tabNote, (next, last) => {
+    // The note about a block says why the tab cannot be read
+    if (next && note.value?.text !== "appraiser.blocked")
+      showNote(next, RESULT_MS);
+    else if (last && note.value === last) note.value = null;
+  });
   watch(shown, (payload) => {
     Host.sendEvent({ name: "OVERLAY->MAIN::reading-shown", payload });
   });
@@ -265,8 +280,7 @@ export const useScreenReader = createGlobalState(() => {
       showNote({ text: "screen_reading.press_remnant" }, REMINDER_MS);
     }
     if (!isHideout(entered)) return;
-    reader.enterHideout();
-    if (hasKey && overlayPrices(AppConfig()).stash && !settings.hideStashNote) {
+    if (hasKey && stashOn() && !settings.hideStashNote) {
       showNote({ text: "screen_reading.press_stash" }, REMINDER_MS);
     }
   });

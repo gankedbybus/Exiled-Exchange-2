@@ -1,4 +1,4 @@
-/** Prices the items that the user clicks in the picture of the stash tab, from the text that the game copies. */
+/** Prices the items that the user clicks, from the text that the game copies. */
 
 import { computed, shallowReactive } from "vue";
 import type { ParsedItem } from "@/parser";
@@ -42,10 +42,17 @@ export function createPicturePricer({
   }
 
   /** Prices an item from the price file, or searches one that is not in it. */
-  function price(id: string, item: ParsedItem, league: string) {
+  function price(
+    id: string,
+    item: ParsedItem,
+    league: string,
+    isAgain: boolean,
+  ) {
     const known = withoutSearch(item, league);
     set(id, known ?? item);
-    if (!known) queue.ask(item);
+    if (known) return;
+    if (isAgain) queue.askAgain(item);
+    else queue.ask(item);
   }
 
   /** The price of each clicked item; one without an entry can be clicked. */
@@ -68,20 +75,19 @@ export function createPicturePricer({
       set(id, { status: "pricing" });
       return true;
     },
-    /** Searches an item with a price again. Returns true for one without a search, which needs another copy. */
+    /** Searches an item with a price again. Returns true for one that was never searched, which needs a copy. */
     reprice(id: string): boolean {
       const known = state.clicked.get(id);
-      if (!known) return false;
-      if ("status" in known) {
-        if (known.status === "pricing") return false;
+      if (!known || "status" in known) {
+        if (known?.status === "pricing") return false;
         set(id, { status: "pricing" });
         return true;
       }
       queue.askAgain(known);
       return false;
     },
-    /** Prices an item from its text, or notes that the game copied none. */
-    copied(id: string, text: string | null) {
+    /** Prices an item from its text, with a new search for `isAgain`, or notes that the game copied none. */
+    copied(id: string, text: string | null, isAgain = false) {
       const known = state.clicked.get(id);
       if (!known || !("status" in known) || known.status !== "pricing") return;
       const league = leagueId();
@@ -96,13 +102,29 @@ export function createPicturePricer({
       }
       const loading = priceFile();
       if (!loading) {
-        price(id, item.value, league);
+        price(id, item.value, league, isAgain);
         return;
       }
       void loading.then(() => {
-        // Another picture or click can have replaced it meanwhile
-        if (state.clicked.get(id) === known) price(id, item.value, league);
+        // Another picture or click can have replaced or moved it meanwhile
+        for (const [now, clicked] of state.clicked) {
+          if (clicked === known) price(now, item.value, league, isAgain);
+        }
       }); // The wait ends without a file too
+    },
+    /** Forgets an item, for another click on it. */
+    forget(id: string) {
+      const clicked = new Map(state.clicked);
+      if (clicked.delete(id)) state.clicked = clicked;
+    },
+    /** Gives each item the id that `newIdOf` returns for it, and forgets it for null. */
+    move(newIdOf: (id: string) => string | null) {
+      state.clicked = new Map(
+        [...state.clicked].flatMap(([id, result]) => {
+          const newId = newIdOf(id);
+          return newId === null ? [] : [[newId, result] as const];
+        }),
+      );
     },
     /** Drops the items that wait for their search, which can then be clicked again. */
     dropQueue() {

@@ -2,6 +2,7 @@
 
 import { shallowReactive } from "vue";
 import type { ListingPrice } from "./price-item";
+import { HELD_MS, type PauseReason } from "./search-hold";
 
 /** The price of an item in the queue. */
 export type SearchedPrice =
@@ -10,22 +11,21 @@ export type SearchedPrice =
 
 /** The least time between the starts of two searches, which leaves the user a search in the site's shortest windows. */
 export const PACE_MS = 3000;
-/** The wait before a held search is tried again. */
-export const HELD_MS = 2000;
+export { HELD_MS };
 /** How long a price is shown again without another search. */
 export const FRESH_MS = 60 * 60_000;
 /** How long no item is searched after the trade site failed. */
 export const FAILED_MS = 60_000;
 
 /** What the queue reads from the app, each time it needs the value. */
-export interface SearchSources<T> {
+export interface SearchSources<T, Reason extends string = PauseReason> {
   /** Returns what tells two items apart: equal keys share one price. */
   keyOf: (item: T) => string;
   /** What the log calls an item. */
   label: string;
   leagueId: () => string | undefined;
   /** Returns why no search may go out now, or null. */
-  pause: () => string | null;
+  pause: () => Reason | null;
   /** Returns the milliseconds until the trade site's limits let a search go out. */
   waitMs?: () => number;
   /** Searches one item, `isAgain` without an answer from before; a text says why the search was held on its way. */
@@ -33,13 +33,17 @@ export interface SearchSources<T> {
     item: T,
     league: string,
     isAgain: boolean,
-  ) => Promise<ListingPrice | string>;
+  ) => Promise<ListingPrice | PauseReason>;
+  /** Called with the error of a search that failed. */
+  onError?: (error: unknown) => void;
   /** Writes a line to main's log. */
   log: (message: string) => void;
 }
 
 /** Creates a queue that searches the items asked for, one after another, and keeps their prices for an hour. */
-export function createSearchQueue<T>(sources: SearchSources<T>) {
+export function createSearchQueue<T, Reason extends string = PauseReason>(
+  sources: SearchSources<T, Reason>,
+) {
   const state = shallowReactive({
     prices: new Map<string, SearchedPrice>() as ReadonlyMap<
       string,
@@ -48,7 +52,7 @@ export function createSearchQueue<T>(sources: SearchSources<T>) {
     /** The items that wait for their search or are searched, the next one first. */
     queue: [] as readonly T[],
     /** Why the next search waits, or null. */
-    paused: null as string | null,
+    paused: null as Reason | null,
     /** When the next search goes out, or null while that is not known or one runs. */
     nextSearchAt: null as number | null,
   });
@@ -132,6 +136,7 @@ export function createSearchQueue<T>(sources: SearchSources<T>) {
       }
       lastLogged = null;
     } catch (error) {
+      sources.onError?.(error);
       const message = error instanceof Error ? error.message : String(error);
       if (message !== lastLogged) {
         lastLogged = message;
@@ -164,6 +169,11 @@ export function createSearchQueue<T>(sources: SearchSources<T>) {
       setPrice(keyOf(item), null);
       renewed.add(keyOf(item));
       ask(item);
+    },
+    /** Shows a price that is known already for an item, which then needs no search. */
+    settle(item: T, price: ListingPrice) {
+      if (price.status !== "priced" && price.status !== "too-few") return;
+      setPrice(keyOf(item), price, FRESH_MS);
     },
     /** Drops the items that wait for their search. */
     dropQueue() {

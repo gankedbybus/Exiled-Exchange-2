@@ -14,6 +14,8 @@ maintainer can run this check.
   main sends them with the cookies of the default session (`useSessionCookies` in
   `app/main/src/proxy.ts`), which the built-in browser uses. The cookie that keeps the sign-in is
   `POESESSID` ([quick-start.md](../../../quick-start.md), [price-check.md](../../../price-check.md)).
+- Turning **Enable builtin browser** off signs Kalandra out again and closes an open page: main deletes the cookies and the rest of the
+  data of the built-in browser ([built-in-browser.md](../../modules/built-in-browser.md)).
 - The trade site shows private league listings only to a signed-in account, and a private league
   name ends with `(PL<number>)`, which `isPrivateLeague` in `Leagues.ts` matches
   ([private-leagues.md](../../../private-leagues.md)).
@@ -38,7 +40,8 @@ maintainer can run this check.
 
 **Do.** Tick Enable builtin browser in Settings, Price check, so that Trade opens the built-in
 browser, and sign in there. Price check items in a public league, then in the private league,
-which goes in the "or Private League" field of Settings, Price check. Read one search response's
+which goes in the "or Private League" field of Settings, Price check. Then untick Enable builtin
+browser while the trade site is open, tick it again and click Trade, which asks for a sign-in. Read one search response's
 headers in the developer tools, Network tab, and the policy errors in the Console tab: a dev run
 opens them at start, and [003](003-overlay-key-and-focus.md) checks Ctrl + Shift + I in a
 packaged build. Never send requests on purpose to exceed the limits
@@ -53,3 +56,4 @@ History line.
 
 - 2026-10-18: Filed from the trade site claims the writers of the price check and troubleshooting
   pages could not check without requests to the site.
+- 2026-12-31: Turning the setting off deletes the sign-in, which ran only with made-up sites.

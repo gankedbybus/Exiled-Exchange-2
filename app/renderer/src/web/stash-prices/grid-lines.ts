@@ -9,92 +9,137 @@ import {
   type TabLayout,
 } from "./stash-grid";
 
-/** Where a line is read along the side of a quad tab's cell, away from the lines that cross it. */
-const ALONG = [0.15, 0.3, 0.7, 0.85];
-/** How far beside a line the cells are read, and how far from its place a line can be, in cells of a quad tab. */
-const BESIDE = 0.15;
+/** The points read along each cell of a line, and how far a line can be from its place, in cells of a quad tab. */
+const POINTS = 4;
 const TOLERANCE = 0.08;
+/** How far beside a line its cells are read, in pixels: the lines are 1 or 2 pixels wide. */
+const BESIDE = [1, 2];
 /** How much brighter than the cells beside it a line is, as every one in screenshots of the layouts is. */
-const MIN_CONTRAST = 10;
-/** The sides of cells that must be readable for a result. */
-const MIN_SIDES = 12;
-/** The least share of the sides with a line where the grid has one, since scaling a frame drops some, and the most elsewhere. */
-const MIN_LINES = 0.5;
-const MAX_NO_LINES = 0.2;
-/** The least share of the vertical lines: a wrong place can have most horizontal lines, but then none of these. */
-const MIN_ACROSS = 0.15;
+const MIN_CONTRAST = 8;
+/** The share of its points where a line shows. In the test pictures, art and noise look like one at up to 0.45 of them. */
+const MIN_SHOWN = 0.5;
+/** Art hides the lines inside large items, so the points that it leaves free count too, and a line with fewer is hidden. */
+const MIN_FREE = 0.2;
+const MIN_SHOWN_FREE = 0.8;
+/** How much worse a line fits for each pixel that it is from its place, which tells two places near each other apart. */
+const DRIFT_COST = 0.05;
+/** The cells of a line that must be in the image. */
+const MIN_CELLS = 4;
+/** The least share of a grid's lines that show: scaling a frame drops some, and large items hide some. */
+const MIN_LINES = 0.3;
+/** The least share of the lines between the cells of a normal tab that show in a quad tab. */
+const MIN_BETWEEN = 0.35;
+/** The same share for a grid that is no tab: 40% of the lines of a quad tab can be at those of a Ritual's window. */
+const MIN_BETWEEN_NO_TAB = 0.2;
 
 type Axis = "across" | "down";
 
-interface LineCount {
-  sides: number;
-  lines: number;
+/** How well a line fits the image, 0 when it does not show, and whether that is because art hides it. */
+interface LineFit {
+  fit: number;
+  isHidden: boolean;
 }
 
-/** Returns whether a side of a quad tab's cell has a line, or null when item art or something else covers it. */
-function hasLine(
+/** The share of the lines that show, without the hidden ones, and how well all of them fit the grid. */
+interface LineShare {
+  share: number;
+  fit: number;
+}
+
+/** Returns how bright a pixel is and whether it is of an item's background or an empty cell, or null outside of the image. */
+function pointAt(image: PixelImage, x: number, y: number) {
+  if (x < 0 || y < 0 || x >= image.width || y >= image.height) return null;
+  const at = (y * image.width + x) * 4;
+  const [red, green, blue] = [0, 1, 2].map((c) => image.data[at + c]);
+  return {
+    light: (red + green + blue) / 3,
+    isFree: pixelKind(red, green, blue) !== "other",
+  };
+}
+
+/**
+ * Returns how well a line of the grid fits the image, or null when it is outside. The game draws a line straight through
+ * the whole tab, so all of its points must show it at the same pixel.
+ */
+function lineFit(
   image: PixelImage,
   grid: Grid,
   axis: Axis,
   line: number,
-  cell: number,
-): boolean | null {
+  cells: number,
+): LineFit | null {
   const byColumn = axis === "across";
-  const lineStart = byColumn ? grid.left : grid.top;
-  const cellStart = byColumn ? grid.top : grid.left;
-  /** Returns the mean brightness along the side, `offset` cells beside it, or null when a pixel of a cell is of neither an item's background nor an empty cell. */
-  const brightness = (offset: number, isCell: boolean): number | null => {
-    const place = Math.floor(lineStart + (line + offset) * grid.cell);
-    let sum = 0;
-    for (const along of ALONG) {
-      const other = Math.floor(cellStart + (cell + along) * grid.cell);
-      const x = byColumn ? place : other;
-      const y = byColumn ? other : place;
-      if (x < 0 || y < 0 || x >= image.width || y >= image.height) return null;
-      const at = (y * image.width + x) * 4;
-      const [red, green, blue] = [0, 1, 2].map((c) => image.data[at + c]);
-      if (isCell && pixelKind(red, green, blue) === "other") return null;
-      sum += (red + green + blue) / 3;
-    }
-    return sum / ALONG.length;
-  };
-  const before = brightness(-BESIDE, true);
-  const after = brightness(BESIDE, true);
-  if (before === null || after === null) return null;
+  const [lineStart, cellStart] = byColumn
+    ? [grid.left, grid.top]
+    : [grid.top, grid.left];
+  const place = Math.floor(lineStart + line * grid.cell);
+  const pointsAt = (beside: number) =>
+    Array.from({ length: cells * POINTS }, (_, point) => {
+      const along = Math.floor(
+        cellStart + ((point + 0.5) / POINTS) * grid.cell,
+      );
+      return byColumn
+        ? pointAt(image, place + beside, along)
+        : pointAt(image, along, place + beside);
+    });
   const reach = Math.max(1, Math.round(TOLERANCE * grid.cell));
-  let brightest = 0;
-  for (let pixel = -reach; pixel <= reach; pixel++) {
-    brightest = Math.max(brightest, brightness(pixel / grid.cell, false) ?? 0);
-  }
-  return brightest - Math.max(before, after) >= MIN_CONTRAST;
-}
+  const widest = reach + Math.max(...BESIDE);
+  const rows = Array.from({ length: 2 * widest + 1 }, (_, row) =>
+    pointsAt(row - widest),
+  );
 
-/** Counts the lines of a grid of quad tab cells that a normal tab also has (`half` false), or those between them. */
-function countLines(
-  image: PixelImage,
-  grid: Grid,
-  axis: Axis,
-  half: boolean,
-  { columns, rows }: GridSize,
-): LineCount {
-  const [lines, cells] = axis === "across" ? [columns, rows] : [rows, columns];
-  const count = { sides: 0, lines: 0 };
-  for (let line = half ? 1 : 2; line < lines; line += 2) {
-    for (let cell = 0; cell < cells; cell++) {
-      const found = hasLine(image, grid, axis, line, cell);
-      if (found === null) continue;
-      count.sides += 1;
-      if (found) count.lines += 1;
+  const fits: LineFit[] = [];
+  for (let drift = -reach; drift <= reach; drift++) {
+    for (const beside of BESIDE) {
+      const count = { all: 0, shown: 0, free: 0, shownFree: 0 };
+      rows[widest + drift].forEach((point, at) => {
+        const before = rows[widest + drift - beside][at];
+        const after = rows[widest + drift + beside][at];
+        if (!point || !before || !after) return;
+        const isShown =
+          point.light - Math.max(before.light, after.light) >= MIN_CONTRAST;
+        count.all += 1;
+        if (isShown) count.shown += 1;
+        if (!before.isFree || !after.isFree) return;
+        count.free += 1;
+        if (isShown) count.shownFree += 1;
+      });
+      if (count.all < MIN_CELLS * POINTS) continue;
+      const isReadable = count.free >= count.all * MIN_FREE;
+      const shows =
+        count.shown >= count.all * MIN_SHOWN ||
+        (isReadable && count.shownFree >= count.free * MIN_SHOWN_FREE);
+      fits.push({
+        fit: shows
+          ? (count.shown / count.all) * (1 - DRIFT_COST * Math.abs(drift))
+          : 0,
+        isHidden: !shows && !isReadable,
+      });
     }
   }
-  return count;
+  if (fits.length === 0) return null;
+  return {
+    fit: Math.max(...fits.map(({ fit }) => fit)),
+    isHidden: fits.every(({ isHidden }) => isHidden),
+  };
 }
 
-/** Returns a function that gives the share of the sides with a line, or null when too few can be read. */
-function lineShares(image: PixelImage, size: GridSize) {
-  return (grid: Grid, axis: Axis, half: boolean) => {
-    const { sides, lines } = countLines(image, grid, axis, half, size);
-    return sides < MIN_SIDES ? null : lines / sides;
+/** Returns a function that reads the lines of a grid that a normal tab also has (`half` false), or those between them, or null when art hides them. */
+function lineShares(image: PixelImage, { columns, rows }: GridSize) {
+  return (grid: Grid, axis: Axis, half: boolean): LineShare | null => {
+    const [lines, cells] =
+      axis === "across" ? [columns, rows] : [rows, columns];
+    const all: LineFit[] = [];
+    for (let line = half ? 1 : 2; line < lines; line += 2) {
+      const fit = lineFit(image, grid, axis, line, cells);
+      if (fit) all.push(fit);
+    }
+    const readable = all.filter(({ isHidden }) => !isHidden);
+    if (readable.length === 0) return null;
+    return {
+      share: readable.filter(({ fit }) => fit > 0).length / readable.length,
+      fit: all.reduce((sum, { fit }) => sum + fit, 0) / all.length,
+    };
   };
 }
 
@@ -104,16 +149,29 @@ function bestPlace<Place>(
   gridOf: (place: Place) => Grid,
   shareOf: ReturnType<typeof lineShares>,
 ): { place: Place; grid: Grid } | null {
-  let best: { place: Place; grid: Grid; share: number } | null = null;
+  let best: { place: Place; grid: Grid; fit: number } | null = null;
   for (const place of places) {
     const grid = gridOf(place);
-    const down = shareOf(grid, "down", false) ?? 0;
-    const across = shareOf(grid, "across", false) ?? 0;
-    if (down < MIN_LINES || across < MIN_ACROSS) continue;
-    const share = down + across;
-    if (best === null || share > best.share) best = { place, grid, share };
+    const down = shareOf(grid, "down", false);
+    const across = shareOf(grid, "across", false);
+    if (!down || !across) continue;
+    if (Math.min(down.share, across.share) < MIN_LINES) continue;
+    const fit = down.fit + across.fit;
+    if (best === null || fit > best.fit) best = { place, grid, fit };
   }
   return best;
+}
+
+/** Returns whether the lines between those of a normal tab show, for each direction where art does not hide them. */
+function betweenLines(
+  grid: Grid,
+  shareOf: ReturnType<typeof lineShares>,
+  minShare: number,
+): boolean[] {
+  return (["across", "down"] as const)
+    .map((axis) => shareOf(grid, axis, true))
+    .filter((between) => between !== null)
+    .map(({ share }) => share >= minShare);
 }
 
 /** Returns the place of a grid of normal cells that is no tab, such as the window of a Ritual, or null without one. */
@@ -133,16 +191,13 @@ export function readGridPlace<Place>(
     shareOf,
   );
   if (best === null) return null;
-  const isPlain = (["across", "down"] as const).every(
-    (axis) => (shareOf(best.grid, axis, true) ?? 0) <= MAX_NO_LINES,
-  );
-  return isPlain ? best.place : null;
+  const between = betweenLines(best.grid, shareOf, MIN_BETWEEN_NO_TAB);
+  return between.includes(true) ? null : best.place;
 }
 
 /**
- * Returns the layout of the grid that a frame shows, for any normal or quad tab, empty and full ones too: the
- * game draws the lines over an item's background. Returns null without a grid in one of its places, when item art covers
- * most sides, or with lines that fit no layout.
+ * Returns the layout of the grid that a frame shows, for any normal or quad tab, empty and full ones too. Returns null
+ * without a grid in one of its places, or with lines that fit no layout.
  */
 export function readGridLayout(
   image: PixelImage,
@@ -157,14 +212,6 @@ export function readGridLayout(
   );
   if (best === null) return null;
   // A grid half a cell to the side finds a normal tab's lines between its own in one direction only
-  const between = (["across", "down"] as const)
-    .map((axis) => shareOf(best.grid, axis, true))
-    .filter((share) => share !== null);
-  if (between.length === 0) return null;
-  if (between.every((share) => share >= MIN_LINES)) {
-    return { quad: true, ...best.place };
-  }
-  return between.every((share) => share <= MAX_NO_LINES)
-    ? { quad: false, ...best.place }
-    : null;
+  const between = new Set(betweenLines(best.grid, shareOf, MIN_BETWEEN));
+  return between.size > 1 ? null : { quad: between.has(true), ...best.place };
 }

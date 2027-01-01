@@ -1,16 +1,14 @@
 /** The `trigger-event` target of the hotkey that reads the game window once. */
 export const READ_SCREEN_TARGET = "read-screen";
 
-/** The `trigger-event` target of the hotkey that reads the pair of the Currency Exchange once. */
+/** The `trigger-event` target of the hotkey that reads the pair of the open Currency Exchange once. */
 export const READ_EXCHANGE_TARGET = "read-exchange";
-
-/** Returns whether a hotkey with this target reads the game window, once per press. */
-export function readsGameWindow(target: string): boolean {
-  return target === READ_SCREEN_TARGET || target === READ_EXCHANGE_TARGET;
-}
 
 /** The id of the button that reads the game window once, as the hotkey does. */
 export const OPEN_BUTTON = "open-prices";
+
+/** The id of the button that turns the pricing mode on, which reads the window for the items of the open tab. */
+export const MODE_BUTTON = "pricing-mode";
 
 /** A part of the screen, in CSS pixels of the overlay page. */
 export interface ScreenRect {
@@ -47,16 +45,16 @@ interface IpcCloseReading {
   payload: undefined;
 }
 
-/** A click on one of the buttons. */
+/** A click on one of the buttons, and whether it allows one capture of the game window. */
 interface IpcReadingButton {
   name: "MAIN->OVERLAY::reading-button";
-  payload: { id: string };
+  payload: { id: string; canRead: boolean };
 }
 
 /** Gives the overlay the focus, so the clicks of the pricing mode, or the buttons of a controller, do not reach the game. */
 interface IpcFocusOverlay {
   name: "OVERLAY->MAIN::focus-overlay";
-  payload: { byController: boolean };
+  payload: undefined;
 }
 
 /**
@@ -97,7 +95,14 @@ interface IpcLogProblem {
   payload: { problem: LogProblem | null };
 }
 
+/** Kalandra runs as administrator, with which Windows can fail to give it a picture of the game window. */
+interface IpcRunsAsAdministrator {
+  name: "MAIN->OVERLAY::runs-as-administrator";
+  payload: undefined;
+}
+
 export type IpcScreenReading =
+  | IpcRunsAsAdministrator
   | IpcLogProblem
   | IpcLastArea
   | IpcReadingShown

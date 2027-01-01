@@ -7,11 +7,12 @@ import {
   it,
   vi,
 } from "vitest";
-import { computed, createSSRApp, ref } from "vue";
+import { type ComponentPublicInstance, computed, createSSRApp, ref } from "vue";
 import { renderToString } from "vue/server-renderer";
 import { priceCheckWidgetMock, setupTests } from "@specs/vitest.setup";
 import { init as loadGameData } from "@/assets/data";
 import { init } from "@/web/i18n";
+import BuiltInBrowser from "@/web/price-check/built-in-browser/BuiltInBrowser.vue";
 import PriceCheckWindow from "@/web/price-check/PriceCheckWindow.vue";
 
 // PriceTrend.vue imports vue3-apexcharts, which reads window when it loads; no test draws a chart
@@ -62,4 +63,30 @@ describe("PriceCheckWindow.vue", () => {
       expect(Number(space)).toBeCloseTo(gap, 1);
     },
   );
+
+  it("takes the built-in browser away when that closes", async () => {
+    const flags = new Set(["has-browser"]);
+    const app = createSSRApp(PriceCheckWindow, {
+      config: priceCheckWidgetMock({ wmFlags: [...flags] }),
+    });
+    app.use(await init("en"));
+    app.provide("wm", {
+      size: ref({ width: 2560, height: 1440 }),
+      active: ref(false),
+      poePanelWidth: computed(() => 887),
+      setFlag: (_: number, flag: string, isOn: boolean) =>
+        isOn ? flags.add(flag) : flags.delete(flag),
+    });
+    let close: () => void = () => undefined;
+    app.mixin({
+      created(this: ComponentPublicInstance) {
+        const { type, props } = this.$.vnode;
+        if (type === BuiltInBrowser) close = props?.onClose as typeof close;
+      },
+    });
+    expect(await renderToString(app)).toContain("<webview");
+
+    close();
+    expect([...flags]).toEqual([]);
+  });
 });

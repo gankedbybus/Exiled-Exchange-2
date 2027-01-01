@@ -29,6 +29,8 @@ export function createClientLog() {
   const playerLevel = shallowRef<number>(1);
   /** The id of the area the player entered last, in lowercase, or null when the log did not name one yet. */
   const area = shallowRef<string | null>(null);
+  /** Whether the game wrote a line since main followed the log. Until then, `area` can come from a game that has closed. */
+  const isLive = shallowRef(false);
   let gameStartMillis = 0;
 
   let currentDateTime = 0;
@@ -66,6 +68,7 @@ export function createClientLog() {
   }
 
   function handleLine(line: string) {
+    isLive.value = true;
     const groups = line.match(LogRegex)?.groups;
     if (!groups) return;
     const { text, datetime, millis } = groups;
@@ -139,6 +142,7 @@ export function createClientLog() {
     playerLevel: readonly(playerLevel),
     areaLevel: readonly(areaLevel),
     area: readonly(area),
+    isLive: readonly(isLive),
     setPlayerLevel,
   };
 }

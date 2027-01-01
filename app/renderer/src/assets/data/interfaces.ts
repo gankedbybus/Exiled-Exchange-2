@@ -26,6 +26,8 @@ export interface Stat {
   trade: {
     inverted?: true;
     option?: true;
+    /** The trade site has one id for all options and searches the option's number as the stat's value. */
+    byValue?: true;
     count?: true;
     ids: {
       [type: string]: string[];
@@ -45,6 +47,7 @@ export type StatOrGroup = Stat | StatGroup;
 export type StatGroupResolver =
   | { strat: "select" | "filter" | "with-ref"; test: Array<string | null> }
   | { strat: "only-type"; test: Array<{ [type: string]: string } | null> }
+  | { strat: "with-mod"; test: Array<{ base: string; mod: string } | null> }
   | { strat: "trivial-merge" };
 
 export interface DropEntry {
@@ -232,20 +235,6 @@ export interface TranslationDict {
   ULTIMATUM_VICTORIOUS: string;
   ULTIMATUM_COWARDLY: string;
   ULTIMATUM_DEADLY: string;
-}
-
-export interface AugmentDataByTradeId {
-  [tradeId: string]:
-    | Array<{
-        refName: string;
-        augment: string;
-        baseStat: string;
-        values: number[];
-        id: string;
-        categories: ItemCategory[];
-        icon: string;
-      }>
-    | undefined;
 }
 
 export interface AugmentGroup<T> {

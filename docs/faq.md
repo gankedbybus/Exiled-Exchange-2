@@ -33,7 +33,7 @@ the box.
 
 On Windows it is `%APPDATA%\kalandra\apt-data\config.json`. The tray menu item **Open config folder** opens its
 folder. [Where Kalandra keeps your settings](/download#where-kalandra-keeps-your-settings) describes this folder and
-the other files in it, and what Kalandra does with a `config.json` it cannot read or that is not valid JSON.
+the other files in it, and what Kalandra does with a `config.json` it cannot read or that is not valid.
 
 ## Safety and sources
 
@@ -42,30 +42,44 @@ the other files in it, and what Kalandra does with a `config.json` it cannot rea
 Grinding Gear Games, the developer of Path of Exile 2, does not approve community tools. Kalandra does not read or
 change the game's memory and does not change the game's files. It reads the item text that the game copies to the
 clipboard. With **Allow reading of Client.txt file** on, it also reads the game's log file. With
-[Stash prices](/stash-prices), [Expedition prices](/expedition-prices) or [Ritual prices](/ritual-prices) on, on Windows, it takes one picture of the game
-window each time you press their hotkey, and keeps none. The
+[Stash prices](/stash-prices), [Expedition prices](/expedition-prices), [Ritual prices](/ritual-prices) or the [currency flip](/currency-flip) on, on Windows, it takes one picture of the game
+window each time you press their hotkey, and stores none. The picture of a Ritual stays in memory while its boxes show. The
 [rules for apps](https://www.pathofexile.com/developer/docs) of Grinding Gear Games allow one reading of the screen per
 key press.
 
 Kalandra sends key presses to the game only after you press a key, click or turn the mouse wheel. For example, it
-presses `Ctrl + Alt + C` to copy an item when you press the price check hotkey, and an arrow key for each mouse wheel
+presses `Ctrl + C` to copy an item when you press the price check hotkey, and an arrow key for each mouse wheel
 step when stash tab scrolling is on. Read the [terms of use](https://www.pathofexile.com/legal/terms-of-use-and-privacy-policy)
 to decide.
 
+Grinding Gear Games has not approved Kalandra and alone decides what it does about your game account. In this
+respect you use Kalandra at your own risk.
+
 If your account is banned, contact [Path of Exile support](https://www.pathofexile.com/support).
+
+### Does Kalandra get my Path of Exile sign-in?
+
+**No. Kalandra never gets, reads or stores the cookie, session or token of your browser.** With Kalandra's browser extension, your browser
+adds the sign-in to your searches by itself, and Kalandra gets only the trade site's answer.
+
+The one exception is a sign-in that you make inside Kalandra itself, in its [built-in browser](/price-check#built-in-browser). That is off at
+first. The cookie of that sign-in stays on your computer until you delete it, and Kalandra sends it only to the trade site.
+
+### How do I delete the sign-in of the built-in browser?
+
+Uncheck **Enable builtin browser** on the **Price check** page of the settings, and click **Save** if it shows. Kalandra then deletes the
+cookies and all other data of every site that you opened in the [built-in browser](/price-check#built-in-browser), also of a company such as Steam
+that you signed in with. Your settings and your sign-in with Discord stay. If Kalandra says that the data could not be deleted, restart it.
+
+In versions up to 1.1.1, the **Browser** button of an error also opened that browser while the setting was off, and versions up to 1.1.0 did not
+delete anything. In both cases, turn the setting on and off again.
 
 ### Does Kalandra search the trade site when I press no key?
 
-Only while [Stash prices](/stash-prices) or [Expedition prices](/expedition-prices) is on, and both are off by default.
-The Expedition prices search only the gems of an open panel that have no price estimate, one search each. For stash
-prices, each check of your tab, every 10 minutes by
-default and at least 5 minutes apart, sends one trade search for your listings without a price, and reads only the
-listings it has not read before, 10 per request. Each item without a price estimate then gets one search and two
-requests for its 20 cheapest listings, at most one item every 15 seconds. The checks stop while the searches from your
-IP address in the last 6 hours reach **Max trade searches per 6 hours**, 400 by default of the 600 the trade site allows, and the
-pricing a few searches earlier. Both wait while the price check window is open or your own searches wait for the rate
+Only with the [appraiser](/stash-prices#price-a-whole-tab), which searches in the background once you turn on the Appraiser Overlay. Its searches use the same sign-in to the trade site as your price checks. The checkbox **Use alternative Stash / Expedition price checking** turns it off. Every other trade search follows a hotkey or a click: a price check, or an item or gem that you click in the
+[stash](/stash-prices), a [Ritual](/ritual-prices) or an [Expedition](/expedition-prices). These items are searched one
+after another, at most one every 3 seconds. All of them wait while the price check window is open or your own searches wait for the rate
 limit.
-[Stash prices](/stash-prices#how-the-items-are-priced) has the details.
 
 ### Which websites are official?
 
@@ -78,9 +92,8 @@ harmful code.
 
 The price estimate comes from Kalandra's own price service at `kalandra.ashoal.com`. Once an hour, the service reads
 poe.ninja's economy data and builds one price file per league. Kalandra downloads that file and never contacts
-poe.ninja itself, so an estimate can be more than an hour old. The price check shows "Getting price from poe.ninja …"
-before the estimate appears, because the numbers are poe.ninja's. [Price check](/price-check) describes the estimate
-and lists when none shows.
+poe.ninja itself, so an estimate can be more than an hour old. [Price check](/price-check) describes the estimate and
+lists when none shows.
 
 ## Price check
 
@@ -108,9 +121,8 @@ the item, follow [No item text found](/nothing-happens#no-item-text-found).
 
 ### Why does a sound play when I price check an item?
 
-Discord's clip shortcut reacts to the keys Kalandra presses to copy an item: `Ctrl`, the game's advanced item
-descriptions key (`Alt` by default) and `C`. In Discord, change the clip shortcut to keys that do not include
-`Alt + C`.
+Another program, such as Discord with its clip shortcut, reacts to the keys Kalandra presses to copy an item: `Ctrl + C`,
+or your hotkey's own keys. In that program, change the shortcut to other keys.
 
 ## Game and language
 

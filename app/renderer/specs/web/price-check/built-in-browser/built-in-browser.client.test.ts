@@ -16,13 +16,16 @@ const LEAGUES = "https://www.pathofexile.com/api/trade2/data/leagues";
 describe("BuiltInBrowser.vue", () => {
   let body: FakeNode;
   let unmount: () => void;
+  let closed: number;
   const browser = shallowRef<InstanceType<typeof BuiltInBrowser>>();
 
   beforeEach(async () => {
     setupTests();
     vi.stubGlobal("document", { documentElement: { lang: "" } });
     browser.value = undefined;
-    const app = createApp(() => h(BuiltInBrowser, { ref: browser }));
+    closed = 0;
+    const onClose = () => (closed += 1);
+    const app = createApp(() => h(BuiltInBrowser, { ref: browser, onClose }));
     app.use(await init("en"));
     body = fakeNode("body");
     app.mount(body);
@@ -77,6 +80,14 @@ describe("BuiltInBrowser.vue", () => {
     await nextTick();
     expect(find("webview").src).toBe(`${LEAGUES}?failed`);
     expect(text()).toContain("Loading www.pathofexile.com…");
+  });
+
+  it("closes when main closed its page, since the web view then opens no other one", async () => {
+    present(browser.value).open(LEAGUES);
+    await send("onDidNavigate", { url: LEAGUES, httpResponseCode: 200 });
+    expect(closed).toBe(0);
+    await send("onDestroyed");
+    expect(closed).toBe(1);
   });
 
   it("shows the status of an error page, whose body can be empty", async () => {

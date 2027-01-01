@@ -22,7 +22,7 @@ programs. Open the trade site in your normal browser. If it does not load, wait 
 ## Pass the bot check
 
 1. Price check any item. The price check window shows the error with a **Browser** button.
-2. Click **Browser**. The [built-in browser](/price-check#built-in-browser) opens the league list address on the
+2. Click **Browser**, and **Enable builtin browser** if a warning shows. The [built-in browser](/price-check#built-in-browser) opens the league list address on the
    trade site. If the page shows a CAPTCHA, complete it. Some checks need no input and finish on their own after a
    few seconds.
 3. When the page shows the list of leagues as plain text, click **Retry**. The passed check also applies to

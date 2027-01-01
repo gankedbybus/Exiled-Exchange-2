@@ -17,7 +17,8 @@ export type SettingsPage =
   | "price-overlay"
   | "stash-prices"
   | "expedition-prices"
-  | "ritual-prices";
+  | "ritual-prices"
+  | "setup";
 
 const PRICE_CHECK: SettingsPage[] = ["price-check", "estimated-value"];
 
@@ -51,8 +52,6 @@ export function menuPages(type?: string): SettingsPage[][] {
       return [["library"]];
     case "experience-tracker":
       return [["leveling"]];
-    case "stash-prices":
-      return [["stash-prices", "price-overlay"]];
     default:
       return [
         ["hotkeys", "chat"],
@@ -61,7 +60,7 @@ export function menuPages(type?: string): SettingsPage[][] {
         PRICE_OVERLAY,
         ["maps", "item-check"],
         ["leveling"],
-        ["help", "debug", "about"],
+        ["setup", "help", "debug", "about"],
       ];
   }
 }

@@ -37,6 +37,12 @@
         </binding-input>
       </div>
     </div>
+    <div class="flex items-center mb-4">
+      <label class="flex-1">{{ t("currency_flip.name") }}</label>
+      <binding-input v-model="flipButtons">
+        <hotkey-input v-model="flipKey" />
+      </binding-input>
+    </div>
     <estimate-note />
     <div class="mb-4 flex h-6 items-center">
       <ui-checkbox class="flex-1" v-model="showButton">{{
@@ -50,7 +56,7 @@
           class="px-3 py-1 leading-none"
           :class="[
             buttonOnRight === side.onRight
-              ? 'bg-gray-600 text-gray-100'
+              ? 'bg-gray-700 text-gray-100'
               : 'bg-gray-900 text-gray-400',
             side.onRight ? 'rounded-r' : 'rounded-l',
           ]"
@@ -60,14 +66,7 @@
         </button>
       </div>
     </div>
-    <div class="mb-1 flex items-center">
-      <label class="flex-1">{{ t("currency_flip.key") }}</label>
-      <hotkey-input v-model="flipKey" />
-    </div>
-    <div class="mb-4 italic text-gray-500">{{ t("currency_flip.help") }}</div>
-    <ui-checkbox class="mb-1" v-model="alternativePricing">{{
-      t("price_overlay.alternative")
-    }}</ui-checkbox>
+    <pricing-choice :config="config" />
     <div class="mb-4 italic text-gray-500">
       {{ t("price_overlay.alternative_note") }}
     </div>
@@ -77,6 +76,7 @@
 <script lang="ts">
 import { computed, defineComponent } from "vue";
 import { useI18n } from "vue-i18n";
+import PricingChoice from "@/web/appraiser/PricingChoice.vue";
 import UiCheckbox from "@/web/ui/UiCheckbox.vue";
 import BindingInput from "../controller/BindingInput.vue";
 import BindingLabels from "../controller/BindingLabels.vue";
@@ -93,6 +93,7 @@ import { priceOverlayModel, suggestedPriceModel } from "./price-overlay";
 export default defineComponent({
   name: "price_overlay.name",
   components: {
+    PricingChoice,
     UiCheckbox,
     HotkeyInput,
     BindingInput,
@@ -123,6 +124,10 @@ export default defineComponent({
         "value",
       ),
       flipKey: configModelValue(() => props.config.screenReading, "flipKey"),
+      flipButtons: configModelValue(
+        () => bindingModel(() => props.config.controller, "read-exchange"),
+        "value",
+      ),
       showButton: configModelValue(
         () => props.config.screenReading,
         "showButton",
@@ -134,10 +139,6 @@ export default defineComponent({
       buttonOnRight: configModelValue(
         () => props.config.screenReading,
         "buttonOnRight",
-      ),
-      alternativePricing: configModelValue(
-        () => props.config,
-        "alternativePricing",
       ),
     };
   },

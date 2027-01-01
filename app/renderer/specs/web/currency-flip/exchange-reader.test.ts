@@ -1,16 +1,19 @@
 import { describe, expect, it } from "vitest";
 import type { TextLine } from "@ipc/text-reading";
-import {
-  findPair,
-  parseRatio,
-  readExchange,
-} from "@/web/currency-flip/exchange-reader";
+import { findPair, readExchange } from "@/web/currency-flip/exchange-reader";
 import type { TextImage } from "@/web/expedition-prices/reward-text-image";
 import { exchangeFrame, exchangeLines, lineAt } from "./exchange";
 
 const VIEW = { width: 2560, height: 1440, dpr: 1 };
-const ITEMS = ["Divine Orb", "Orb of Alchemy", "Perfect Orb of Transmutation"];
+const ITEMS = [
+  "Chaos Orb",
+  "Divine Orb",
+  "Exalted Orb",
+  "Orb of Alchemy",
+  "Perfect Orb of Transmutation",
+];
 const itemOf = (text: string) => ITEMS.find((item) => item === text) ?? null;
+const language = "en";
 
 /** Stands in for Windows, and keeps the pictures that it gets. */
 function recognizer(lines: TextLine[]) {
@@ -23,25 +26,6 @@ function recognizer(lines: TextLine[]) {
     },
   };
 }
-
-describe("parseRatio", () => {
-  it.each([
-    ["1 : 320", 1, 320],
-    ["3.75:1", 3.75, 1],
-    ["1 : 1,250", 1, 1250],
-    ["1 : 3 . 5", 1, 3.5],
-    ["1 : 2,04", 1, 2.04],
-  ])("reads %s", (text, want, have) => {
-    expect(parseRatio(text)).toEqual({ want, have });
-  });
-
-  it.each(["v: 320", ": 230", "320", "1 : 230 230", "1 : 0", "1:2:3", ""])(
-    "guesses nothing from '%s'",
-    (text) => {
-      expect(parseRatio(text)).toBeNull();
-    },
-  );
-});
 
 describe("findPair", () => {
   it("joins a name that is on two lines", () => {
@@ -114,6 +98,23 @@ describe("findPair", () => {
     },
   );
 
+  // Both shorter names are items too, and just as far apart
+  it("takes no name from the second word on, when Windows read the first one wrong", () => {
+    const pairOf = (...names: string[]) => {
+      const lines = names.map((text, i) => {
+        const left = 400 + i * 665;
+        const right = left + text.length * 10;
+        return lineAt({ text, left, right, top: 300, bottom: 320 });
+      });
+      return findPair(lines, 1440, itemOf);
+    };
+    expect(pairOf("Exalted Orb", "Chaos Orb")).toMatchObject({
+      want: "Exalted Orb",
+      have: "Chaos Orb",
+    });
+    expect(pairOf("Gneater Exalted Orb", "Perfect Chaos Orb")).toBeNull();
+  });
+
   it("finds none when a name is no item, or the names are not in one row", () => {
     const lines = exchangeLines("Divine Orb", "Doryani");
     expect(findPair(lines, 1440, itemOf)).toBeNull();
@@ -131,7 +132,11 @@ describe("readExchange", () => {
     const { images, readText } = recognizer(
       exchangeLines("Divine Orb", "Orb of Alchemy"),
     );
-    const found = await readExchange(exchangeFrame(), VIEW, readText, itemOf);
+    const found = await readExchange(exchangeFrame(), VIEW, {
+      readText,
+      itemOf,
+      language,
+    });
     expect(found).toMatchObject({
       want: "Divine Orb",
       have: "Orb of Alchemy",
@@ -144,6 +149,37 @@ describe("readExchange", () => {
     expect(images[0]).toMatchObject({ width: 2560, height: 720 });
   });
 
+  it("gives the place of the window at another display scale and below a title bar", async () => {
+    const lines = exchangeLines("Divine Orb", "Orb of Alchemy");
+    const read = async (titleBar: number, view: typeof VIEW) => {
+      const moved = lines.map(({ text, left, right, top, bottom }) =>
+        lineAt({
+          text,
+          left,
+          right,
+          top: top + titleBar,
+          bottom: bottom + titleBar,
+        }),
+      );
+      const { readText } = recognizer(moved);
+      return await readExchange(exchangeFrame(titleBar), view, {
+        readText,
+        itemOf,
+        language,
+      });
+    };
+    const plain = await read(0, VIEW);
+    const windowed = await read(31, VIEW);
+    expect(windowed).toEqual(plain);
+
+    const scaled = await read(0, { width: 2048, height: 1152, dpr: 1.25 });
+    expect(scaled?.ratio).toEqual({ want: 1, have: 320 });
+    for (const side of ["left", "top", "width"] as const) {
+      const place = Number(plain?.window[side]);
+      expect(scaled?.window[side]).toBeCloseTo(place / 1.25);
+    }
+  });
+
   it("keeps the pair without a ratio that it cannot read", async () => {
     const { readText } = recognizer(
       exchangeLines("Divine Orb", "Orb of Alchemy"),
@@ -154,7 +190,11 @@ describe("readExchange", () => {
       return { width, height, data: data.map(() => 40) };
     };
     const frame = { size, read: covered };
-    const found = await readExchange(frame, VIEW, readText, itemOf);
+    const found = await readExchange(frame, VIEW, {
+      readText,
+      itemOf,
+      language,
+    });
     expect(found).toMatchObject({ want: "Divine Orb", ratio: null });
   });
 
@@ -176,7 +216,11 @@ describe("readExchange", () => {
         };
       };
       const frame = exchangeFrame();
-      const found = await readExchange(frame, VIEW, readText, itemOf);
+      const found = await readExchange(frame, VIEW, {
+        readText,
+        itemOf,
+        language,
+      });
       expect([found?.want, found?.have].sort()).toEqual([
         "Divine Orb",
         "Perfect Orb of Transmutation",
@@ -196,19 +240,22 @@ describe("readExchange", () => {
     const { images, readText } = recognizer(
       exchangeLines("Divine Orb", "Doryani"),
     );
-    const found = await readExchange(exchangeFrame(), VIEW, readText, itemOf);
+    const found = await readExchange(exchangeFrame(), VIEW, {
+      readText,
+      itemOf,
+      language,
+    });
     expect(found).toBeNull();
     expect(images).toHaveLength(2);
   });
 
   it("throws what the text recognition could not do", async () => {
     await expect(
-      readExchange(
-        exchangeFrame(),
-        VIEW,
-        async () => ({ error: "PowerShell failed" }),
+      readExchange(exchangeFrame(), VIEW, {
+        readText: async () => ({ error: "no language" }),
         itemOf,
-      ),
-    ).rejects.toThrow("PowerShell failed");
+        language,
+      }),
+    ).rejects.toThrow("no language");
   });
 });

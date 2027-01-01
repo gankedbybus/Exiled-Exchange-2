@@ -8,9 +8,8 @@ import {
 } from "@/web/stash-prices/highlight-marks";
 import type { ListingPrice } from "@/web/stash-prices/price-item";
 import { RITUAL_SIZE } from "@/web/stash-prices/ritual-grid";
-import { countPrices } from "@/web/stash-prices/pricer-state";
+import { countDone } from "@/web/stash-prices/price-counts";
 import { stashGrid, tabSize } from "@/web/stash-prices/stash-grid";
-import { placed } from "./fake-capture";
 
 // Divine Orbs per unit in the price file fixture of services/prices/tests
 const UNIT_PRICES: Record<string, number> = {
@@ -37,7 +36,6 @@ function input(
   items: Array<[x: number, y: number, w: number, h: number, ListingPrice?]>,
   more: Partial<HighlightInput> = {},
 ): HighlightInput {
-  const listings = items.map(([x, y, w, h]) => placed({ x, y, w, h }));
   const prices = new Map(
     items.flatMap(([x, y, , , price]) =>
       price ? [[`item-${x}-${y}`, price] as const] : [],
@@ -50,9 +48,9 @@ function input(
     folder: true,
     controller: false,
     grid: GRID,
-    listings,
+    items: items.map(([x, y, w, h]) => ({ id: `item-${x}-${y}`, x, y, w, h })),
     prices,
-    counts: countPrices(prices),
+    counts: { done: countDone(prices), total: items.length },
     threshold: 0.1173,
     toggles: BOTH,
     alignmentView: false,
@@ -62,17 +60,22 @@ function input(
 
 describe("the trash threshold", () => {
   it.each([
-    [{ amount: 1, currency: "chaos" }, 0.1173],
-    [{ amount: 2, currency: "exalted" }, 0.003692],
-    [{ amount: 0.5, currency: "div" }, 0.5],
-  ] as const)("converts %o to Divine Orbs", (threshold, divine) => {
+    [{ amount: 1, currency: "chaos" }, 0.95 * 0.1173],
+    [{ amount: 12, currency: "chaos" }, 11.5 * 0.1173],
+    [{ amount: 2, currency: "exalted" }, 1.95 * 0.001846],
+    [{ amount: 0.5, currency: "div" }, 0.45],
+    [{ amount: 1, currency: "div" }, 0.94],
+    [{ amount: 0.05, currency: "div" }, 0.05],
+  ] as const)("starts where %o is written", (threshold, divine) => {
     expect(
       thresholdInDivine(threshold, (name) => UNIT_PRICES[name]),
     ).toBeCloseTo(divine, 9);
   });
 
   it("needs no price for a threshold in Divine Orbs", () => {
-    expect(thresholdInDivine({ amount: 3, currency: "div" }, () => 0)).toBe(3);
+    expect(thresholdInDivine({ amount: 3, currency: "div" }, () => 0)).toBe(
+      2.95,
+    );
   });
 
   it.each([undefined, 0, -1, Number.NaN])(
@@ -93,11 +96,11 @@ describe("the trash threshold", () => {
         { amount: Number.NaN, currency: "chaos" },
         (name) => UNIT_PRICES[name],
       ),
-    ).toBe(0.1173);
+    ).toBeCloseTo(0.95 * 0.1173, 9);
   });
 });
 
-describe("the mark of a listing", () => {
+describe("the mark of an item", () => {
   it.each([
     [priced(0.5), "valuable"],
     [priced(0.1173), "valuable"],
@@ -255,7 +258,7 @@ describe("the view over the stash", () => {
     expect(view).toEqual({ marks: [], bar: null, cells: null });
   });
 
-  it("draws no mark for a listing the pricer has not queued yet, and an empty bar for no listings", () => {
+  it("draws no mark for an item without a click, and an empty bar for no items", () => {
     expect(highlightView(input([[0, 0, 1, 1]])).marks).toEqual([]);
     expect(highlightView(input([])).bar).toMatchObject({
       done: 0,

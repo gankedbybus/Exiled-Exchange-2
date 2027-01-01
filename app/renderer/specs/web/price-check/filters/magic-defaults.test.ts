@@ -2,110 +2,141 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { init } from "@/assets/data";
 import { parseClipboard } from "@/parser";
 import { createPresets } from "@/web/price-check/filters/create-presets";
+import type { FilterPreset } from "@/web/price-check/filters/interfaces";
 import { createTradeRequest } from "@/web/price-check/trade/pathofexile-trade";
 import { createTestCreateOptions } from "@specs/helper";
-import { present } from "@specs/present";
+import {
+  CharmQuality,
+  MagicEmerald,
+  MagicGoldRing,
+  MagicItem,
+  RareItem,
+  RareMap,
+  RareWithImplicit,
+} from "@specs/Parser/items";
 import { setupTests } from "@specs/vitest.setup";
 
-const PREFIX = `{ Prefix Modifier "Crackling" (Tier: 7) }
-Adds 1(1-4) to 50(46-66) Lightning Damage
-`;
-const SUFFIX = `{ Suffix Modifier "of the Brute" (Tier: 8) }
-+8(5-8) to Strength
-`;
+const PSEUDO = "filters.preset_pseudo";
+const BASE_ITEM = "filters.preset_base_item";
 
-/** Returns the default search of a maul, with the filters it was made from. */
-function defaultSearch(rarity: string, name: string, mods: string) {
-  const item = parseClipboard(`Item Class: Two Hand Maces
-Rarity: ${rarity}
-${name}
---------
-Physical Damage: 35-72
-Critical Hit Chance: 5.00%
-Attacks per Second: 1.20
---------
-Requires: Level 28, 57 (augmented) Str
---------
-Item Level: 82
---------
-${mods}`)._unsafeUnwrap();
-  const { presets, active } = createPresets(item, createTestCreateOptions());
-  const { filters, stats } = present(presets.find(({ id }) => id === active));
-  const query = () => createTradeRequest(filters, stats, item).query;
+const MAGIC_WAYSTONE = RareMap.rawText
+  .replace("Rarity: Rare\nDesolate Route\n", "Rarity: Magic\n")
+  .replace(
+    /\{ Prefix Modifier "Painful[^{]*\{ Suffix Modifier "of Splitting[^{]*/,
+    "",
+  );
+
+function search(text: string, valuableSelected = true) {
+  const item = parseClipboard(text)._unsafeUnwrap();
+  const { presets } = createPresets(item, {
+    ...createTestCreateOptions(),
+    valuableSelected,
+  });
+  const rarityOf = ({ filters, stats }: FilterPreset) =>
+    createTradeRequest(filters, stats, item).query.filters.type_filters?.filters
+      .rarity?.option;
   return {
-    active,
-    filters,
-    openSlot: stats.find(
-      ({ tradeId }) => tradeId[0] === "item.has_empty_modifier",
-    ),
-    rarity: () => query().filters.type_filters?.filters.rarity?.option,
-    searchedSlots: () =>
-      query()
-        .stats.filter((group) => !group.disabled)
-        .flatMap((group) => group.filters)
-        .filter((stat) => !stat.disabled && stat.id.includes("number_of_empty"))
-        .map((stat) => [stat.id, stat.value?.min]),
+    item,
+    presets,
+    rarities: () => presets.map((preset) => [preset.id, rarityOf(preset)]),
   };
 }
 
-describe("the default search of a magic item", () => {
+const PREFIX_ONLY = MagicGoldRing.rawText.replace(/\{ Suffix[^]*$/, "");
+const SUFFIX_ONLY = MagicGoldRing.rawText.replace(/\{ Prefix[^{]*/, "");
+
+/** Returns the empty modifiers that the Pseudo tab searches, and its filter for them. */
+function emptyModifiers(text: string, valuableSelected = true) {
+  const { item, presets } = search(text, valuableSelected);
+  const { id, filters, stats } = presets[0];
+  expect(id).toBe(PSEUDO);
+  const { query } = createTradeRequest(filters, stats, item);
+  return {
+    searched: query.stats
+      .flatMap((group) => group.filters)
+      .filter((stat) => !stat.disabled && stat.id.includes("number_of_empty"))
+      .map((stat) => [stat.id, stat.value?.min]),
+    filter: stats.find(({ tradeId }) => tradeId[0].includes("has_empty")),
+  };
+}
+
+describe("the empty prefix or suffix that a search sends", () => {
   beforeEach(async () => {
     setupTests();
     await init("en");
   });
 
   it.each([
-    ["suffix", "Crackling Temple Maul", PREFIX],
-    ["prefix", "Temple Maul of the Brute", SUFFIX],
-  ])("looks for the open %s among magic items", (open, name, mods) => {
-    const search = defaultSearch("Magic", name, mods);
+    ["suffix", PREFIX_ONLY],
+    ["prefix", SUFFIX_ONLY],
+  ])("is the %s of a magic item without one", (empty, text) => {
+    const sent = [[`pseudo.pseudo_number_of_empty_${empty}_mods`, 1]];
 
-    expect(search.active).toBe("filters.preset_pseudo");
-    expect(search.rarity()).toBe("magic");
-    expect(search.openSlot).toMatchObject({
-      disabled: false,
-      hidden: undefined,
-    });
-    expect(search.searchedSlots()).toEqual([
-      [`pseudo.pseudo_number_of_empty_${open}_mods`, 1],
-    ]);
+    const { searched, filter } = emptyModifiers(text);
+    expect(searched).toEqual(sent);
+    expect(filter).toMatchObject({ disabled: false, hidden: undefined });
+    expect(emptyModifiers(text, false).searched).toEqual(sent);
   });
 
-  it("looks for no open slot when both are filled", () => {
-    const search = defaultSearch(
-      "Magic",
-      "Crackling Temple Maul of the Brute",
-      PREFIX + SUFFIX,
-    );
-
-    expect(search.rarity()).toBe("magic");
-    expect(search.openSlot).toBeUndefined();
+  it.each([
+    ["with both", MagicGoldRing.rawText],
+    ["that is corrupted", `${PREFIX_ONLY}--------\nCorrupted\n`],
+  ])("is none for a magic item %s", (_, text) => {
+    expect(emptyModifiers(text)).toEqual({ searched: [], filter: undefined });
   });
 
-  it("finds normal and rare items too with the Magic button off", () => {
-    const { filters, rarity } = defaultSearch(
-      "Magic",
-      "Crackling Temple Maul",
-      PREFIX,
-    );
-    if (filters.rarity?.value !== "magic") throw new Error("no Magic button");
-    filters.rarity.disabled = true;
+  it("is none for a rare item, whose filter is hidden", () => {
+    const { searched, filter } = emptyModifiers(RareWithImplicit.rawText);
 
-    expect(rarity()).toBe("nonunique");
-  });
-
-  it("leaves a rare item as it was", () => {
-    const search = defaultSearch(
-      "Rare",
-      "Doom Bane\nTemple Maul",
-      PREFIX + SUFFIX,
-    );
-
-    expect(search.rarity()).toBe("nonunique");
-    expect(search.openSlot).toMatchObject({
+    expect(searched).toEqual([]);
+    expect(filter).toMatchObject({
       disabled: true,
       hidden: "filters.hide_empty_mod",
     });
-    expect(search.searchedSlots()).toEqual([]);
+  });
+});
+
+describe("the rarity that a search sends", () => {
+  beforeEach(async () => {
+    setupTests();
+    await init("en");
+  });
+
+  it.each([
+    ["a crafting base", MagicGoldRing.rawText, [PSEUDO, BASE_ITEM]],
+    ["a weapon of a low item level", MagicItem.rawText, [PSEUDO]],
+    [
+      "a corrupted ring",
+      `${MagicGoldRing.rawText}--------\nCorrupted\n`,
+      [PSEUDO],
+    ],
+    ["a jewel", MagicEmerald.rawText, [PSEUDO, BASE_ITEM]],
+    ["a charm", CharmQuality.rawText, [PSEUDO, BASE_ITEM]],
+    ["a waystone", MAGIC_WAYSTONE, [PSEUDO]],
+  ])("is magic for %s that is magic, in each tab", (_, text, tabs) => {
+    const magic = tabs.map((tab) => [tab, "magic"]);
+
+    expect(search(text).rarities()).toEqual(magic);
+    expect(search(text, false).rarities()).toEqual(magic);
+  });
+
+  it("is every one but unique with the Magic filter off", () => {
+    const { presets, rarities } = search(MagicGoldRing.rawText);
+    for (const { filters } of presets) {
+      if (filters.rarity?.value !== "magic") throw new Error("not magic");
+      filters.rarity.disabled = true;
+    }
+
+    expect(rarities()).toEqual([
+      [PSEUDO, "nonunique"],
+      [BASE_ITEM, "nonunique"],
+    ]);
+  });
+
+  it("is every one but unique for a rare item", () => {
+    expect(search(RareItem.rawText).rarities()[0]).toEqual([
+      PSEUDO,
+      "nonunique",
+    ]);
   });
 });

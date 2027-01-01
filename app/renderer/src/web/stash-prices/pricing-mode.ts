@@ -1,13 +1,13 @@
 /** Returns what the pricing mode draws over the stash: a box around each item, and its own button. */
 
-import type { ReadingButton } from "@ipc/screen-reading";
+import { MODE_BUTTON, type ReadingButton } from "@ipc/screen-reading";
 import { isTrash, itemRect, type ItemMark, type Rect } from "./highlight-marks";
 import type { ListingPrice } from "./price-item";
 import type { Grid } from "./stash-grid";
 import type { ItemPlace } from "./picture-items";
 
-/** The id of the button that turns the pricing mode on and off. The buttons of the items have the id of `itemId()`. */
-export const MODE_BUTTON = "pricing-mode";
+/** The button that turns the pricing mode on and off. The buttons of the items have the id of `itemId()`. */
+export { MODE_BUTTON };
 
 /** The id of the button that hides the marks. */
 export const CLOSE_BUTTON = "hide-marks";
@@ -50,7 +50,8 @@ export interface PricingInput {
   threshold: number | null;
 }
 
-function boxState(
+/** Returns what the box of an item shows. */
+export function boxState(
   price: ListingPrice | undefined,
   threshold: number | null,
 ): BoxState {
@@ -95,16 +96,13 @@ export function pricingBoxes(input: PricingInput): PricingBox[] {
 /** The progress bar and the buttons right of it. */
 export interface BarParts<T extends Rect> {
   bar: T;
-  /** The button of the pricing mode, or null without that mode. */
-  mode: Rect | null;
+  /** The button of the pricing mode. */
+  mode: Rect;
   close: Rect;
 }
 
 /** Returns the progress bar without its right end, and the buttons there. */
-export function splitBar<T extends Rect>(
-  bar: T,
-  hasMode: boolean,
-): BarParts<T> {
+export function splitBar<T extends Rect>(bar: T): BarParts<T> {
   let end = bar.left + bar.width;
   const take = (widthInHeights: number): Rect => {
     const width = widthInHeights * bar.height;
@@ -113,18 +111,8 @@ export function splitBar<T extends Rect>(
     return { left, top: bar.top, width, height: bar.height };
   };
   const close = take(CLOSE_WIDTH);
-  const mode = hasMode ? take(MODE_WIDTH) : null;
+  const mode = take(MODE_WIDTH);
   return { bar: { ...bar, width: end - bar.left }, mode, close };
-}
-
-/** Returns the place of a note under the progress bar and its buttons. */
-export function noteRect({ bar, close }: BarParts<Rect>): Rect {
-  return {
-    left: bar.left,
-    top: bar.top + (1 + 2 * GAP) * bar.height,
-    width: close.left + close.width - bar.left,
-    height: bar.height,
-  };
 }
 
 /** Returns a button for main, which takes its click while the game is active. */

@@ -4,18 +4,23 @@ import { Host } from "@/web/background/IPC";
 import { hotkeyActions } from "@/web/shortcut-actions";
 import { boundButtons } from "./bindings";
 import { startNavigation } from "./navigation";
+import { BUTTON } from "./navigation-input";
 import {
   heldButtons,
   isRecording,
   isStickMoved,
   POLL_MS,
   pressDetector,
+  setPadsOfMain,
 } from "./buttons";
-import { pricesUse } from "./prices-use";
+import { getsFocusBack, pricesUse } from "./prices-use";
 
 /** Tells main of each press of the buttons in the config, which runs its action, and starts the use of the overlay. */
 export function startControllerActions(): void {
   startNavigation();
+  Host.onEvent("MAIN->OVERLAY::controller-state", ({ pads }) => {
+    setPadsOfMain(pads);
+  });
   // As text, so a change of another setting does not restart the reading
   const bindings = computed(() =>
     Host.isElectron && AppConfig().controller.enabled
@@ -62,8 +67,22 @@ function readsScreen(buttons: number[]): boolean {
   return String(bound) === String(buttons);
 }
 
+/** Hides the prices that show over the game, as main does for the Escape key: the same press closes their window there. */
+function closeReading() {
+  // With the focus, the navigation uses the button
+  if (document.hasFocus() || getsFocusBack()) return;
+  Host.selfDispatch({
+    name: "MAIN->OVERLAY::close-reading",
+    payload: undefined,
+  });
+}
+
 function createReader(bindings: number[][]): () => void {
-  const detect = pressDetector(bindings);
+  const back = [BUTTON.back];
+  const isBackBound = bindings.some(
+    (buttons) => String(buttons) === String(back),
+  );
+  const detect = pressDetector(isBackBound ? bindings : [...bindings, back]);
   // While such a price check is open: the buttons that were down at the last reading
   let heldWhileOpen: Set<number> | null = null;
 
@@ -88,6 +107,10 @@ function createReader(bindings: number[][]): () => void {
       }
     }
     for (const buttons of pressed) {
+      if (buttons === back) {
+        closeReading();
+        continue;
+      }
       // Main runs no action of the game while the overlay has the focus
       if (pricesUse.value && readsScreen(buttons)) {
         pricesUse.value.close();

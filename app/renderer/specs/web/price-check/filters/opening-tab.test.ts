@@ -1,23 +1,29 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { init } from "@/assets/data";
 import { parseClipboard } from "@/parser";
-import { createPresets } from "@/web/price-check/filters/create-presets";
-import { openBaseItemTab } from "@/web/price-check/filters/opening-tab";
+import { createWindowPresets } from "@/web/price-check/filters/opening-tab";
 import { createTradeRequest } from "@/web/price-check/trade/pathofexile-trade";
 import { createTestCreateOptions } from "@specs/helper";
 import {
+  CharmQuality,
+  FracturedSpiritAmulet,
+  MagicEmerald,
   MagicFineBelt,
   MagicGoldRing,
-  MagicJewel,
   RareWithImplicit,
 } from "@specs/Parser/items";
 import { present } from "@specs/present";
 import { setupTests } from "@specs/vitest.setup";
 
+const PSEUDO = "filters.preset_pseudo";
+const BASE_ITEM = "filters.preset_base_item";
+
 function opened(text: string) {
   const item = parseClipboard(text)._unsafeUnwrap();
-  const created = createPresets(item, createTestCreateOptions());
-  const { presets, active } = openBaseItemTab(item, created);
+  const { presets, active } = createWindowPresets(item, {
+    ...createTestCreateOptions(),
+    valuableSelected: true,
+  });
   return {
     item,
     active,
@@ -25,38 +31,56 @@ function opened(text: string) {
   };
 }
 
-describe("the tab that a price check opens with", () => {
+describe("the tab that the price check window opens with", () => {
   beforeEach(async () => {
     setupTests();
     await init("en");
   });
 
   it.each([
-    ["a magic ring", MagicGoldRing.rawText, "filters.preset_base_item"],
-    ["a magic jewel", MagicJewel.rawText, "filters.preset_base_item"],
-    ["a rare ring", RareWithImplicit.rawText, "filters.preset_pseudo"],
+    ["a magic ring", MagicGoldRing.rawText, BASE_ITEM],
+    ["a magic jewel", MagicEmerald.rawText, BASE_ITEM],
+    ["a magic charm", CharmQuality.rawText, BASE_ITEM],
     [
-      "a magic belt without that tab",
-      MagicFineBelt.rawText.replace(/Item Level: \d+/, "Item Level: 40"),
-      "filters.preset_pseudo",
+      "a magic belt of a low item level, which has no Base item tab",
+      MagicFineBelt.rawText.replace("Item Level: 67", "Item Level: 40"),
+      PSEUDO,
+    ],
+    [
+      "a corrupted magic ring, which has none either",
+      `${MagicGoldRing.rawText}--------\nCorrupted\n`,
+      PSEUDO,
+    ],
+    ["a rare ring", RareWithImplicit.rawText, PSEUDO],
+    [
+      "a rare that sells for its fracture",
+      FracturedSpiritAmulet.rawText,
+      BASE_ITEM,
     ],
   ])("is right for %s", (_, text, tab) => {
     expect(opened(text).active).toBe(tab);
   });
 
-  it("searches the exact base of a magic item with an open suffix, among magic items", () => {
-    const text = MagicGoldRing.rawText.replace(/\{ Suffix[^]*$/, "");
-    const { item, preset } = opened(text);
+  it("searches a magic ring by its base, item level, rarity, attack damage of tier 3 and empty suffix", () => {
+    const { item, preset } = opened(
+      MagicGoldRing.rawText.replace(/\{ Suffix[^]*$/, ""),
+    );
     const { query } = createTradeRequest(preset.filters, preset.stats, item);
 
     expect(query.type).toBe("Gold Ring");
-    expect(query.filters.type_filters?.filters.rarity?.option).toBe("magic");
+    expect(query.filters.type_filters?.filters).toMatchObject({
+      rarity: { option: "magic" },
+      ilvl: { min: 82 },
+    });
     expect(
       query.stats
-        .filter((group) => !group.disabled)
         .flatMap((group) => group.filters)
         .filter((stat) => !stat.disabled)
         .map(({ id }) => id),
-    ).toContain("pseudo.pseudo_number_of_empty_suffix_mods");
+    ).toEqual([
+      "pseudo.pseudo_number_of_empty_suffix_mods",
+      "implicit.stat_3917489142",
+      "explicit.stat_3032590688",
+    ]);
   });
 });

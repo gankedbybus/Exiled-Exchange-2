@@ -8,8 +8,13 @@ import {
   type TabLayout,
 } from "@/web/stash-prices/stash-grid";
 import { drawScaled } from "./fake-capture";
-import { realFullTab, realHdrTab, realTab } from "./grid-captures";
-import { LAYOUTS, type SyntheticItem, SyntheticFrame } from "./synthetic-stash";
+import { realFullTab, realHdrTab, realRingTab, realTab } from "./grid-captures";
+import {
+  DRAWING_MS,
+  LAYOUTS,
+  type SyntheticItem,
+  SyntheticFrame,
+} from "./synthetic-stash";
 
 const gridOf = (layout: TabLayout): Grid =>
   stashGrid({ width: 1920, height: 1080, dpr: 1 }, layout, {
@@ -69,14 +74,20 @@ describe("readGridLayout", () => {
     }
   });
 
-  it("tells the two places of the controller layout apart with HDR on", () => {
+  it("tells the two places of the controller layout apart with HDR on, also a pixel off", () => {
     const { image, gridOf } = realHdrTab();
 
-    expect(readGridLayout(image, gridOf)).toEqual({
-      quad: true,
-      folder: false,
-      controller: true,
-    });
+    for (const by of [-1, 0, 1]) {
+      const moved = (layout: TabLayout) => {
+        const grid = gridOf(layout);
+        return { ...grid, top: grid.top + by };
+      };
+      expect(readGridLayout(image, moved)).toEqual({
+        quad: true,
+        folder: false,
+        controller: true,
+      });
+    }
   });
 
   it("returns null for a real normal tab with the grid half a cell to the side, whose lines look like a quad tab's", () => {
@@ -95,29 +106,85 @@ describe("readGridLayout", () => {
     }
   });
 
-  it("reads a real tab through its items when no cell is empty", () => {
-    const { image, gridOf } = realFullTab();
-
-    expect(readGridLayout(image, gridOf)).toEqual({
-      quad: false,
+  it("returns null for a real quad tab with the grid off, where the lines between show in one direction only", () => {
+    const { image, gridOf } = realTab({
+      quad: true,
       folder: true,
-      controller: false,
+      controller: true,
     });
+    const off = (layout: TabLayout) => {
+      const grid = gridOf(layout);
+      const cell = layout.quad ? grid.cell : grid.cell / 2;
+      return {
+        ...grid,
+        left: grid.left + cell / 2,
+        top: grid.top + cell * 0.75,
+      };
+    };
+
+    expect(readGridLayout(image, off)).toBeNull();
   });
+
+  it.each([1, 0.8, 0.61])(
+    "reads a real tab through its items when no cell is empty, at a scale of %d",
+    (scale) => {
+      const { image, gridOf } = realFullTab();
+
+      expect(
+        readGridLayout(drawScaled(image, { ...image, scale }), (layout) =>
+          scaleGrid(gridOf(layout), scale),
+        ),
+      ).toEqual({ quad: false, folder: true, controller: false });
+    },
+  );
+
+  // The app scales a 1440 pixel high window to 0.89, and the grid can be a pixel off
+  it.each([1, 0.89, 0.75])(
+    "reads a real tab full of rings, whose art covers the middle of every side, at a scale of %d",
+    (scale) => {
+      const { image, gridOf } = realRingTab();
+      const scaled = drawScaled(image, { ...image, scale });
+
+      for (const by of [-1, 0, 1]) {
+        expect(
+          readGridLayout(scaled, (layout) => {
+            const grid = gridOf(layout);
+            return scaleGrid({ ...grid, top: grid.top + by }, scale);
+          }),
+        ).toEqual({ quad: false, folder: false, controller: false });
+      }
+    },
+  );
 
   it.each(LAYOUTS)(
     "reads a drawn tab that is empty, half full and almost full, and a full quad one: %o",
     (layout) => {
       const side = layout.quad ? QUAD_SIDE : 12;
-      // The drawn art of 1 x 1 items covers every place between the lines of a full normal tab
-      const least = layout.quad ? [6, 0] : [2 * side];
-      for (const free of [side * side, (side * side) / 2, ...least]) {
+      for (const free of [side * side, (side * side) / 2, 2 * side, 6, 0]) {
         const items = fullTab(side, free);
         for (const dark of [false, true]) {
           expect(readGridLayout(drawn(layout, items, dark), gridOf)).toEqual(
             layout,
           );
         }
+      }
+    },
+    DRAWING_MS,
+  );
+
+  it.each(LAYOUTS)(
+    "reads a drawn tab without a free cell, whose art almost reaches the lines: %o",
+    (layout) => {
+      const items = fullTab(layout.quad ? QUAD_SIDE : 12, 0);
+      const large = items
+        .filter(({ x, y }) => x % 2 === 0 && y % 3 === 0)
+        .map((item) => ({ ...item, w: 2, h: 3, art: 0.8 }));
+
+      for (const full of [
+        items.map((item) => ({ ...item, art: 0.9 })),
+        large,
+      ]) {
+        expect(readGridLayout(drawn(layout, full), gridOf)).toEqual(layout);
       }
     },
   );

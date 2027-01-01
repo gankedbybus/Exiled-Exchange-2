@@ -5,7 +5,7 @@
         v-if="row.button"
         :class="[$style.price, $style.button]"
         :style="row.style"
-        @click="searchRow(index)"
+        @click="searchRow(index, 'click')"
       >
         {{ t(NO_PRICE[row.search ?? "none"]) }}
       </button>
@@ -43,6 +43,7 @@ import { hasButton, useExpeditionPrices } from "./use-expedition-prices";
 // What a row without a price shows
 const NO_PRICE = {
   "none": ":no_price",
+  "upcoming": ":queued",
   "offer": ":search",
   "failed": ":search_again",
   "queued": ":queued",

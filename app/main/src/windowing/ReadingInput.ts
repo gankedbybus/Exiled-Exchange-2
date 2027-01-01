@@ -1,4 +1,4 @@
-import { screen, type Rectangle } from "electron";
+import type { Rectangle } from "electron";
 import {
   uIOhook,
   UiohookKey,
@@ -8,6 +8,7 @@ import {
 } from "uiohook-napi";
 import type { ScreenRect, ShownReading } from "../../../ipc/screen-reading";
 import type { ServerEvents } from "../server";
+import { toHookPixels } from "./screen-units";
 
 const LEFT_BUTTON = 1;
 
@@ -15,6 +16,12 @@ const LEFT_BUTTON = 1;
 interface Game {
   readonly isActive: boolean;
   on: (name: "active-change", listener: () => void) => unknown;
+}
+
+/** What a click on a button does: whether the page gets it, and whether the page can then read the window once. */
+export interface ClickResult {
+  isAllowed: boolean;
+  canRead: boolean;
 }
 
 /** Keeps the clicks on a part of the screen from the window under it. */
@@ -31,14 +38,6 @@ function rounded({ x, y, width, height }: ScreenRect): Rectangle {
     width: Math.round(width),
     height: Math.round(height),
   };
-}
-
-/** Returns an area in the pixels that the input hook gives for the mouse. */
-function inHookPixels(area: ScreenRect): Rectangle {
-  const dips = rounded(area);
-  return process.platform === "win32"
-    ? screen.dipToScreenRect(null, dips)
-    : dips;
 }
 
 function contains(area: Rectangle, { x, y }: { x: number; y: number }) {
@@ -65,8 +64,7 @@ export class ReadingInput {
     >,
     private readonly game: Game,
     private readonly shield: ClickShield,
-    /** Returns whether the page gets this click on a button. */
-    private readonly allows: (id: string) => boolean = () => true,
+    private readonly takeClick: (id: string) => ClickResult,
   ) {
     this.server.onEventAnyClient("OVERLAY->MAIN::reading-shown", (shown) => {
       this.follow(shown);
@@ -108,7 +106,7 @@ export class ReadingInput {
   private buttonAt(e: UiohookMouseEvent): string | null {
     if (e.button !== LEFT_BUTTON) return null;
     const button = this.shown?.buttons.find((rect) =>
-      contains(inHookPixels(rect), e),
+      contains(toHookPixels(rounded(rect)), e),
     );
     return button?.id ?? null;
   }
@@ -125,10 +123,11 @@ export class ReadingInput {
     if (e.button !== LEFT_BUTTON) return;
     this.pressed = null;
     if (id === null || !this.game.isActive || this.buttonAt(e) !== id) return;
-    if (!this.allows(id)) return;
+    const { isAllowed, canRead } = this.takeClick(id);
+    if (!isAllowed) return;
     this.server.sendEventTo("broadcast", {
       name: "MAIN->OVERLAY::reading-button",
-      payload: { id },
+      payload: { id, canRead },
     });
   };
 

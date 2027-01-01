@@ -27,6 +27,7 @@
       @did-navigate="onNavigate"
       @did-fail-load="onFailLoad"
       @did-stop-loading="onStopLoading"
+      @destroyed="emit('close')"
     />
   </div>
 </template>
@@ -36,6 +37,9 @@ import { shallowRef } from "vue";
 import { useI18n } from "vue-i18n";
 import UiErrorBox from "@/web/ui/UiErrorBox.vue";
 import { pageHost, usePageLoad } from "./page-load";
+
+/** Main closed the page, and the web view opens no other one after that. */
+const emit = defineEmits<{ close: [] }>();
 
 const { t } = useI18n();
 const view = shallowRef<HTMLIFrameElement>();

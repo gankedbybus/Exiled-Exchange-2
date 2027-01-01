@@ -26,7 +26,7 @@
   was, such as Settings with its unsaved changes (`takeBack` in `app/main/src/windowing/OverlayFocus.ts`). A click
   on the game window to come back leaves no mouse button held in the game.
 - With "Always show the overlay, even when the game is not active" on, the overlay stays in view over another
-  program, clicks reach that program, and the overlay takes clicks again after the return to the game.
+  program, all but the button above the XP bar, clicks reach that program, and the overlay takes clicks again after the return to the game.
 - On Windows 10, the overlay shows again and takes every hotkey after Alt + Tab to another program and back, both when it was
   open and when it was closed. Windows fades it in there.
 - On Windows 11, the overlay disappears and comes back at once, without the Windows animation. While it is hidden, clicks reach the
@@ -43,7 +43,8 @@
   game nor the overlay has the focus, and shows it when the game gets the focus back. This is read
   from the library's JavaScript, not from its native focus events. Ticked, main also hides the
   window while the game has the focus and no widget is shown (`syncWindowVisibility` in
-  `app/main/src/windowing/OverlayWindow.ts`). Unticked, the window stays and draws nothing.
+  `app/main/src/windowing/OverlayWindow.ts`), also after a price check that the user clicked in and closed: `Alt + Tab`
+  then does not list Kalandra, and G-SYNC works again. Unticked, the window stays and draws nothing.
 - In a packaged build, Ctrl + Shift + I with the overlay focused opens the developer tools: the
   overlay window's menu has the `toggleDevTools` role, which Electron binds to that key on Windows.
   The window is frameless, and the run shows whether the key works there. Ctrl + R does not reload
@@ -69,3 +70,5 @@ key log from Settings, Debug, with Record all key presses on.
 - 2026-10-26: Added the claim about the outline of a hotkey field whose key another program holds.
 - 2026-12-25: Added the claim about the taskbar. On Windows 11 it held over a stand-in for the game window.
 - 2026-12-24: Added the claims that the overlay opens again when the user comes back to the game, and at once.
+- 2026-12-31: Added the claim about the window after a closed price check. It held with the library's JavaScript and a stand-in for its
+  native part.

@@ -106,37 +106,42 @@
       {{ errorFix }}
     </div>
     <template #actions>
-      <error-actions :get-page="getTradePage" @retry="execSearch" />
+      <button class="btn" @click="execSearch">{{ t("Retry") }}</button>
+      <button class="btn" @click="openTradeLink">{{ t("Browser") }}</button>
+      <button v-if="errorFix" class="btn" @click="openDefaultBrowser">
+        {{ t("Trade") }} <i class="fas fa-external-link-alt text-xs" />
+      </button>
     </template>
   </ui-error-box>
 </template>
 
 <script lang="ts">
 import { defineComponent, computed, watch, PropType } from "vue";
+import { injectShowBrowser } from "@/web/overlay/injections";
 import { useI18nNs } from "@/web/i18n";
 import UiErrorBox from "@/web/ui/UiErrorBox.vue";
-import { searchPage } from "./trade-page";
-import ErrorActions from "./ErrorActions.vue";
+import {
+  builtInBrowserLink,
+  defaultBrowserLink,
+  searchPage,
+} from "./trade-page";
 import { priceCheckConfig } from "@/web/price-check/price-check-config";
 import { ItemFilters, StatFilter } from "../filters/interfaces";
 import { ParsedItem } from "@/parser";
-import { artificialSlowdown } from "./artificial-slowdown";
 import OnlineFilter from "./OnlineFilter.vue";
 import TradeLinks from "./TradeLinks.vue";
 import TradeItem from "./TradeItem.vue";
 import { useTradeApi } from "./trade-api";
+import { TOO_COMPLEX } from "./trade-response";
 import { GEM, GRANTS_REAL_SKILL } from "@/parser/meta";
 import ExtractionValue from "./ExtractionValue.vue";
 import SuggestedPrice from "./SuggestedPrice.vue";
-
-const slowdown = artificialSlowdown(0);
 
 // Empty rows keep the height while a search loads, and as many as this fit in .trade-results without scrolling
 const MIN_ROWS = 17;
 
 export default defineComponent({
   components: {
-    ErrorActions,
     ExtractionValue,
     OnlineFilter,
     SuggestedPrice,
@@ -160,15 +165,11 @@ export default defineComponent({
   },
   setup(props) {
     const widget = computed(() => priceCheckConfig());
-    watch(
-      () => props.item,
-      (item) => {
-        slowdown.reset(item);
-      },
-      { immediate: true },
-    );
+    const { error, searchResult, groupedResults, search, clear } =
+      useTradeApi();
+    watch(() => props.item, clear);
 
-    const { error, searchResult, groupedResults, search } = useTradeApi();
+    const showBrowser = injectShowBrowser();
 
     const { t } = useI18nNs("trade_result");
 
@@ -187,13 +188,12 @@ export default defineComponent({
       listings: groupedResults,
       listingsLoading: computed(
         () =>
-          !slowdown.isReady.value ||
           !searchResult.value ||
           (searchResult.value.result.length > 0 &&
             groupedResults.value.length === 0),
       ),
       groupedResults: computed(() => {
-        const rows = slowdown.isReady.value ? groupedResults.value : [];
+        const rows = groupedResults.value;
         const empty = Math.max(0, MIN_ROWS - rows.length);
         return [...rows, ...Array<undefined>(empty)];
       }),
@@ -205,7 +205,7 @@ export default defineComponent({
       },
       error,
       errorFix: computed(() => {
-        if (error.value?.startsWith("Query is too complex.")) {
+        if (error.value?.startsWith(TOO_COMPLEX)) {
           return t(":fix_complex_query");
         }
 
@@ -213,6 +213,12 @@ export default defineComponent({
       }),
       showSeller: computed(() => widget.value.showSeller),
       getTradePage,
+      async openTradeLink() {
+        showBrowser(await builtInBrowserLink(getTradePage()));
+      },
+      async openDefaultBrowser() {
+        window.open(await defaultBrowserLink(getTradePage()));
+      },
       isGem: computed(
         () => props.item.category && GEM.has(props.item.category),
       ),

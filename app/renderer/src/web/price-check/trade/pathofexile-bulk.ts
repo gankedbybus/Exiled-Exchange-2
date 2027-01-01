@@ -1,16 +1,11 @@
 import { DateTime } from "luxon";
-import { Host } from "@/web/background/IPC";
+import { tradeTag, preventQueueCreation, exchangeListingType } from "./common";
 import {
-  Account,
-  getTradeEndpoint,
-  RATE_LIMIT_RULES,
-  adjustRateLimits,
-  tradeTag,
-  preventQueueCreation,
-  exchangeListingType,
-} from "./common";
-import { RateLimiter } from "./RateLimiter";
-import { readTradeData } from "./trade-response";
+  type ExchangeAnswer,
+  type ExchangeListing,
+  readExchangeAnswer,
+} from "./read-answers";
+import { sendTradeRequest, tradeLimits } from "./trade-route";
 import { ItemFilters } from "../filters/interfaces";
 import { ParsedItem } from "@/parser";
 import { Cache } from "./Cache";
@@ -25,30 +20,6 @@ interface TradeRequest {
     fulfillable?: null;
   };
   sort: { have: "asc" };
-}
-
-interface SearchResult {
-  id: string;
-  result: Record<string, FetchResult>;
-  total: number;
-}
-
-interface FetchResult {
-  id: string;
-  listing: {
-    indexed: string;
-    offers: Array<{
-      exchange: {
-        currency: string;
-        amount: number;
-      };
-      item: {
-        amount: number;
-        stock: number;
-      };
-    }>;
-    account: Account;
-  };
 }
 
 export interface PricingResult {
@@ -68,16 +39,15 @@ const cache = new Cache();
 async function requestTradeResultList(
   body: TradeRequest,
   leagueId: string,
-): Promise<SearchResult> {
-  let data = cache.get<SearchResult>([body, leagueId]);
+): Promise<ExchangeAnswer> {
+  let data = cache.get<ExchangeAnswer>([body, leagueId]);
 
   if (!data) {
-    preventQueueCreation([{ count: 1, limiters: RATE_LIMIT_RULES.EXCHANGE }]);
+    preventQueueCreation([{ count: 1, limiters: tradeLimits("EXCHANGE") }]);
 
-    await RateLimiter.waitMulti(RATE_LIMIT_RULES.EXCHANGE);
-
-    const response = await Host.proxy(
-      `${getTradeEndpoint()}/api/trade2/exchange/${leagueId}`,
+    const response = await sendTradeRequest(
+      "EXCHANGE",
+      `exchange/${encodeURIComponent(leagueId)}`,
       {
         method: "POST",
         headers: {
@@ -87,18 +57,17 @@ async function requestTradeResultList(
         body: JSON.stringify(body),
       },
     );
-    adjustRateLimits(RATE_LIMIT_RULES.EXCHANGE, response.headers);
 
-    data = await readTradeData<SearchResult>(response);
+    data = await readExchangeAnswer(response);
 
-    cache.set<SearchResult>([body, leagueId], data);
+    cache.set<ExchangeAnswer>([body, leagueId], data);
   }
 
   return data;
 }
 
 function toPricingResult(
-  result: FetchResult,
+  result: ExchangeListing,
   opts: { accountName: string },
   offer: number,
 ): PricingResult {
@@ -165,7 +134,7 @@ export async function execBulkSearch(
   );
 
   const offer = 0;
-  const results = Object.values(query.result).filter(
+  const results = query.listings.filter(
     (result) => result.listing.offers.length === 1,
   );
 

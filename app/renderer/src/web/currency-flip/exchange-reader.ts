@@ -1,8 +1,10 @@
 import type { TextLine, TextReading, TextWord } from "@ipc/text-reading";
+import type { Config } from "@/web/Config";
 import type { TextImage } from "@/web/expedition-prices/reward-text-image";
 import type { PixelImage } from "@/web/stash-prices/cell-classifier";
 import type { GameFrame } from "@/web/screen-reading/game-frame";
 import { frameMapping, type Viewport } from "@/web/stash-prices/stash-grid";
+import { parseRatio, type Ratio } from "./parse-ratio";
 import { readRatioText } from "./ratio-digits";
 
 // The window scales with the height of the game window. These are shares of that height, measured on a capture of 1440
@@ -14,8 +16,11 @@ const NAME_REACH = 30 / 1440;
 const NAME_WIDTH = 245 / 1440;
 // Less than the space between the icon and the name
 const NAME_MARGIN = 3 / 1440;
+// More than the space between two words, and less than the one between the icon and the name
+const WORD_SPACE = 11 / 1440;
 // The icon shows the tier of an orb as I, II or III, right before its name, and Windows can join the two
 const TIER_REACH = 32 / 1440;
+const TIER = /^[Iil1|]{1,3}$/;
 const TIER_MARK = /^[Iil1|]{1,3}(?=\p{L}{2})/u;
 /** The market ratio, from the left edge of the wanted item's name and the middle of the names. */
 const RATIO = {
@@ -37,12 +42,37 @@ const SEARCHED = 0.5;
 export interface ExchangeReading {
   want: string;
   have: string;
-  ratio: { want: number; have: number } | null;
+  ratio: Ratio | null;
   /** The place of the window, in CSS pixels of the overlay. */
   window: { left: number; top: number; width: number };
 }
 
+/** What a reading needs besides the frame. */
+export interface ExchangeSources {
+  /** Reads the text of an image with the recognition of Windows. */
+  readText: (image: TextImage) => Promise<TextReading>;
+  /** Returns the item that a text names, or null for none. */
+  itemOf: (text: string) => string | null;
+  /** The language of the game. */
+  language: Config["language"];
+}
+
 const middle = ({ top, bottom }: TextWord) => (top + bottom) / 2;
+
+/** Returns whether a word comes after another one of its name. A name that starts with it is another item's. */
+function isLaterWord(
+  word: TextWord,
+  words: readonly TextWord[],
+  height: number,
+): boolean {
+  return words.some(
+    (other) =>
+      other.left < word.left &&
+      Math.abs(word.left - other.right) < WORD_SPACE * height &&
+      Math.abs(middle(word) - middle(other)) <= ROW_TOLERANCE * height &&
+      !TIER.test(other.text),
+  );
+}
 
 /** Returns the text of the name box whose text starts at `left` near `row`, and the middle of it. */
 function nameAt(
@@ -100,8 +130,9 @@ function candidates(
   itemOf: (text: string) => string | null,
 ): Candidate[] {
   const words = lines.flatMap((line) => line.words);
-  return words.flatMap((first) =>
-    words.flatMap((second): Candidate[] => {
+  const starts = words.filter((word) => !isLaterWord(word, words, height));
+  return starts.flatMap((first) =>
+    starts.flatMap((second): Candidate[] => {
       const apart = second.left - first.left - NAMES_APART * height;
       if (Math.abs(apart) > LEFT_TOLERANCE * height) return [];
       if (Math.abs(middle(first) - middle(second)) > NAME_REACH * height) {
@@ -176,8 +207,7 @@ async function rereadPair(
   image: PixelImage,
   lines: readonly TextLine[],
   height: number,
-  readText: (image: TextImage) => Promise<TextReading>,
-  itemOf: (text: string) => string | null,
+  { readText, itemOf }: ExchangeSources,
 ): Promise<Pair | null> {
   const candidate = candidates(lines, height, itemOf).at(0);
   if (!candidate) return null;
@@ -198,29 +228,6 @@ async function rereadPair(
   );
 }
 
-function readAmount(text: string): number | null {
-  const plain = /^\d{1,3}(,\d{3})+(\.\d+)?$/.test(text)
-    ? text.replaceAll(",", "")
-    : text.replace(",", ".");
-  if (!/^\d+(\.\d+)?$/.test(plain)) return null;
-  const amount = Number(plain);
-  return amount > 0 ? amount : null;
-}
-
-/** Returns the two sides of a ratio such as `1 : 3.75`, or null for any other text: a digit is never guessed. */
-export function parseRatio(
-  text: string,
-): { want: number; have: number } | null {
-  const sides = text
-    .normalize("NFKC")
-    .trim()
-    .replace(/\s*([.,:])\s*/g, "$1")
-    .split(":");
-  if (sides.length !== 2) return null;
-  const [want, have] = sides.map(readAmount);
-  return want !== null && have !== null ? { want, have } : null;
-}
-
 function linesOf(reading: TextReading): TextLine[] {
   if ("error" in reading) throw new Error(reading.error);
   return reading.lines;
@@ -230,8 +237,7 @@ function linesOf(reading: TextReading): TextLine[] {
 export async function readExchange(
   frame: GameFrame,
   viewport: Viewport,
-  readText: (image: TextImage) => Promise<TextReading>,
-  itemOf: (text: string) => string | null,
+  sources: ExchangeSources,
 ): Promise<ExchangeReading | null> {
   const mapping = frameMapping(frame.size, viewport);
   const height = viewport.height * mapping.scale;
@@ -246,10 +252,10 @@ export async function readExchange(
   // The size of a canvas' pixels is in getters, which a spread leaves out
   const { width, height: lines, data } = image;
   const pixels = { width, height: lines, data: new Uint8ClampedArray(data) };
-  const read = linesOf(await readText(pixels));
+  const read = linesOf(await sources.readText(pixels));
   const pair =
-    findPair(read, height, itemOf) ??
-    (await rereadPair(pixels, read, height, readText, itemOf));
+    findPair(read, height, sources.itemOf) ??
+    (await rereadPair(pixels, read, height, sources));
   if (pair === null) return null;
   const ratio = readRatioText(image, {
     left: Math.round(pair.left + RATIO.left * height),
@@ -266,7 +272,7 @@ export async function readExchange(
   return {
     want: pair.want,
     have: pair.have,
-    ratio: ratio === null ? null : parseRatio(ratio),
+    ratio: ratio === null ? null : parseRatio(ratio, sources.language),
     window,
   };
 }

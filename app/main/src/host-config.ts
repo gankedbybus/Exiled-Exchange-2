@@ -1,11 +1,13 @@
+import type { BrowserLink } from "./browser-link";
+import type { BuiltInBrowserData } from "./built-in-browser-data";
 import type { FileWriter } from "./host-files/FileWriter";
-import type { GameConfig } from "./host-files/GameConfig";
 import type { GameLogWatcher } from "./host-files/GameLogWatcher";
 import type { GameCapture } from "./windowing/GameCapture";
 import type { TextReader } from "./windowing/TextReader";
 import { type Logger, logRejection } from "./RemoteLogger";
 import type { ServerEvents } from "./server";
 import type { Shortcuts } from "./shortcuts/Shortcuts";
+import type { XboxControllers } from "./shortcuts/XboxControllers";
 import type { OverlayWindow } from "./windowing/OverlayWindow";
 
 /** The services that use the `HostConfig` settings, as far as `passHostConfig()` calls them. */
@@ -13,10 +15,12 @@ export interface HostConfigServices {
   overlay: Pick<OverlayWindow, "updateOpts">;
   shortcuts: Pick<Shortcuts, "updateActions" | "updateDelay">;
   gameLogWatcher: Pick<GameLogWatcher, "restart">;
-  gameConfig: Pick<GameConfig, "readConfig">;
   fileWriter: Pick<FileWriter, "restart">;
   gameCapture: Pick<GameCapture, "update">;
   textReader: Pick<TextReader, "update">;
+  xboxControllers: Pick<XboxControllers, "update">;
+  browserLink: Pick<BrowserLink, "update">;
+  builtInBrowser: Pick<BuiltInBrowserData, "update">;
   logger: Pick<Logger, "write">;
 }
 
@@ -29,10 +33,12 @@ export function passHostConfig(
     overlay,
     shortcuts,
     gameLogWatcher,
-    gameConfig,
     fileWriter,
     gameCapture,
     textReader,
+    xboxControllers,
+    browserLink,
+    builtInBrowser,
   } = services;
   server.onEventAnyClient("CLIENT->MAIN::update-host-config", (cfg) => {
     overlay.updateOpts(cfg);
@@ -41,12 +47,12 @@ export function passHostConfig(
     gameLogWatcher
       .restart(cfg.clientLog ?? "", cfg.readClientLog)
       .catch(logRejection(services.logger, "GameLogWatcher", "restart"));
-    void gameConfig.readConfig(cfg.gameConfig ?? ""); // logs a failed read
     void fileWriter.restart(cfg.logItems, cfg.libraryOutputPath); // logs a failed write
-    gameCapture.update(
-      cfg.stashCapture || cfg.expeditionPrices,
-      cfg.windowTitle,
-    );
-    textReader.update(cfg.expeditionPrices, cfg.language);
+    const readsText = cfg.expeditionPrices || cfg.currencyFlip;
+    gameCapture.update(cfg.stashCapture || readsText);
+    textReader.update(readsText, cfg.language, cfg.expeditionPrices);
+    xboxControllers.update(cfg.controllerActions.length > 0);
+    browserLink.update(cfg.browserLink);
+    builtInBrowser.update(cfg.builtinBrowser);
   });
 }

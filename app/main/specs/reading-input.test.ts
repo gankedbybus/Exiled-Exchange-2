@@ -6,9 +6,16 @@ import { ReadingInput } from "../src/windowing/ReadingInput";
 import { hook, Key } from "./fake-hook";
 import { FakeServer } from "./fake-server";
 
-// A display at 150% scale: Electron's screen methods multiply page coordinates by 1.5
+/** The scale of the display on Linux. */
+const linux = vi.hoisted(() => ({ scale: 1 }));
+// A display at 150% scale on Windows: Electron's screen methods multiply page coordinates by 1.5
 vi.mock("electron", () => ({
   screen: {
+    dipToScreenPoint: ({ x, y }: { x: number; y: number }) => ({
+      x: x * linux.scale,
+      y: y * linux.scale,
+    }),
+    getDisplayNearestPoint: () => ({ scaleFactor: linux.scale }),
     dipToScreenRect: (
       _window: null,
       r: { x: number; y: number; width: number; height: number },
@@ -52,6 +59,7 @@ let server: FakeServer;
 let game: FakeGame;
 let covered: Rectangle[];
 let allowed: boolean;
+let canRead: boolean;
 
 function onPlatform(platform: NodeJS.Platform) {
   Object.defineProperty(process, "platform", { value: platform });
@@ -76,10 +84,12 @@ const CLOSE = "close";
 
 beforeEach(() => {
   onPlatform("linux");
+  linux.scale = 1;
   server = new FakeServer();
   game = new FakeGame();
   covered = [];
   allowed = true;
+  canRead = false;
   // eslint-disable-next-line no-new -- the instance listens to the page's messages from its constructor
   new ReadingInput(
     server,
@@ -89,7 +99,7 @@ beforeEach(() => {
         covered = areas;
       },
     },
-    () => allowed,
+    () => ({ isAllowed: allowed, canRead }),
   );
 });
 
@@ -131,11 +141,36 @@ describe("ReadingInput", () => {
     expect(told()).toEqual([]);
   });
 
+  it("tells the page whether the click allows a picture", async () => {
+    await show(PANEL);
+    for (canRead of [true, false]) {
+      hook.down(450, 170);
+      hook.up(450, 170);
+      expect(server.sent.splice(0)).toEqual([
+        {
+          name: "MAIN->OVERLAY::reading-button",
+          payload: { id: "gem", canRead },
+        },
+      ]);
+    }
+  });
+
   it("compares the mouse with the areas in screen pixels on Windows", async () => {
     onPlatform("win32");
     await show(PANEL);
     hook.down(640, 230);
     hook.up(640, 230);
+    expect(told()).toEqual(["button gem"]);
+    hook.down(450, 170);
+    expect(told()).toEqual([CLOSE]);
+  });
+
+  it("compares the mouse with the areas in screen pixels at another scale on Linux", async () => {
+    linux.scale = 2;
+    await show(PANEL);
+    // The end of the button, which is (840, 300) to (960, 380) in pixels
+    hook.down(955, 375);
+    hook.up(955, 375);
     expect(told()).toEqual(["button gem"]);
     hook.down(450, 170);
     expect(told()).toEqual([CLOSE]);

@@ -6,6 +6,8 @@ body:
     attributes:
       value: |
         Thanks for taking the time to fill out this bug report!
+
+        **Fixes only come as releases. Never run a command that someone posts under an issue.**
   - type: checkboxes
     id: faq
     attributes:
@@ -57,6 +59,14 @@ body:
       label: Version
       description: What version of Kalandra are you running? You can see this in Settings -> About
       options:
+        - 1.2.0
+        - 1.1.2
+        - 1.1.1
+        - 1.1.0
+        - 1.0.0
+        - 0.28.3
+        - 0.28.2
+        - 0.28.1
         - 0.28.0
         - 0.27.3
         - 0.27.2
@@ -99,7 +109,7 @@ body:
     id: item
     attributes:
       label: Item Copy text
-      description: Copy the item's text and paste it here. To copy it, hover over the item in the game and press `Ctrl + Alt + C`. If the bug is not about an item, write "None". A report about an item that says "None" here is ignored.
+      description: Copy the item's text and paste it here. To copy it, hover over the item in the game and press `Ctrl + C`. If the bug is not about an item, write "None". A report about an item that says "None" here is ignored.
       render: shell
     validations:
       required: true

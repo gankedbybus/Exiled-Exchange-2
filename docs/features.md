@@ -54,25 +54,25 @@ Details: [Map check](/map-check).
 
 ## Expedition prices
 
-Shows a price beside each reward of an Expedition Remnant when you press a hotkey. It works on Windows, and is off until you turn it on in Settings, Price overlay.
+Shows a price beside each reward of an Expedition Remnant when you press a hotkey. It works on Windows, and is off until you turn it on in Settings, Appraiser Overlay.
 
 Details: [Expedition prices](/expedition-prices).
 
 ![The Runeshape Combinations panel in the game, with a price beside each reward and a yellow frame around the highest](/reference-images/ExpeditionPrices.png)
 
-## Currency flip
-
-Press `F7` on the Currency Exchange while you buy an item with one currency, then while you sell it for another. Kalandra shows
-whether that has a gain. You place the orders.
-
-Details: [Currency flip](/currency-flip).
-
 ## Ritual prices
 
 Prices the items in the Favours window of a Ritual, also those you cannot afford yet: press a hotkey and click an item.
-On Windows. It is off until you turn it on in Settings, Price overlay.
+It is off until you turn it on in Settings, Appraiser Overlay.
 
 Details: [Ritual prices](/ritual-prices).
+
+## Currency flip
+
+Works out whether you gain by buying an item with one currency on the Currency Exchange and selling it for another. Press a hotkey at the
+open exchange for the purchase, and again for the sale. It works on Windows while **Enable Appraiser Overlay** is on in Settings, Appraiser Overlay.
+
+Details: [Currency flip](/currency-flip).
 
 ## Stash search
 
@@ -88,9 +88,8 @@ Details: [Stash search](/stash-search).
 
 ## Stash prices
 
-Prices the items in one of your public stash tabs while you play. Open the tab and press a hotkey to see the prices over
-the items, with the cheap ones shown as trash. You can also click items one by one, in any tab. It is off until you turn it on
-in Settings, Stash prices.
+Prices the items of your stash that you click. Open a tab, press a hotkey and click **Pricing Mode** to see the prices over
+the items, with the cheap ones shown as trash. It can also [price a whole tab](/stash-prices#price-a-whole-tab) in the background. It is off until you turn on the Appraiser Overlay in Settings.
 
 Details: [Stash prices](/stash-prices).
 

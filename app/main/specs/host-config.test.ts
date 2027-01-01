@@ -4,6 +4,7 @@ import { passHostConfig } from "../src/host-config";
 import type { ShortcutSettings } from "../src/shortcuts/Shortcuts";
 import type { OverlaySettings } from "../src/windowing/OverlayWindow";
 import { FakeServer } from "./fake-server";
+import { CONFIG } from "./host-config-fixture";
 
 class FakeOverlay {
   overlayKey = "";
@@ -50,14 +51,6 @@ class FakeGameLogWatcher {
   }
 }
 
-class FakeGameConfig {
-  filePath: string | null = null;
-
-  async readConfig(filePath: string): Promise<void> {
-    this.filePath = filePath;
-  }
-}
-
 class FakeFileWriter {
   enabled = false;
   outputPath: string | null = null;
@@ -70,21 +63,45 @@ class FakeFileWriter {
 
 class FakeGameCapture {
   enabled = false;
-  windowTitle = "";
 
-  update(enabled: boolean, windowTitle: string) {
+  update(enabled: boolean) {
     this.enabled = enabled;
-    this.windowTitle = windowTitle;
   }
 }
 
 class FakeTextReader {
   enabled = false;
   language = "";
+  startsNow = false;
 
-  update(enabled: boolean, language: string) {
+  update(enabled: boolean, language: string, startsNow = enabled) {
     this.enabled = enabled;
     this.language = language;
+    this.startsNow = startsNow;
+  }
+}
+
+class FakeXboxControllers {
+  isOn = false;
+
+  update(isOn: boolean) {
+    this.isOn = isOn;
+  }
+}
+
+class FakeBrowserLink {
+  isOn = false;
+
+  update(isOn: boolean) {
+    this.isOn = isOn;
+  }
+}
+
+class FakeBuiltInBrowser {
+  isOn: boolean | null | undefined;
+
+  update(isOn: boolean | null) {
+    this.isOn = isOn;
   }
 }
 
@@ -101,38 +118,17 @@ function createServices() {
     overlay: new FakeOverlay(),
     shortcuts: new FakeShortcuts(),
     gameLogWatcher: new FakeGameLogWatcher(),
-    gameConfig: new FakeGameConfig(),
     fileWriter: new FakeFileWriter(),
     gameCapture: new FakeGameCapture(),
     textReader: new FakeTextReader(),
+    xboxControllers: new FakeXboxControllers(),
+    browserLink: new FakeBrowserLink(),
+    builtInBrowser: new FakeBuiltInBrowser(),
     logger: new FakeLogger(),
   };
 }
 
 type Services = ReturnType<typeof createServices>;
-
-// Every switch is off and every text differs, so a field passed to the wrong place shows
-const CONFIG: HostConfig = {
-  shortcuts: [{ shortcut: "F5", action: { type: "toggle-overlay" } }],
-  restoreClipboard: false,
-  clientLog: "D:/Games/Path of Exile 2/logs/Client.txt",
-  gameConfig:
-    "D:/Documents/My Games/Path of Exile 2/poe2_production_Config.ini",
-  controllerActions: [],
-  stashScroll: false,
-  overlayKey: "Alt + Q",
-  logKeys: false,
-  windowTitle: "Path of Exile 2",
-  readClientLog: false,
-  logItems: false,
-  libraryOutputPath: "D:/Library",
-  initialDelay: 120,
-  alwaysShowOverlay: false,
-  hideOverlayOnBlur: false,
-  stashCapture: false,
-  expeditionPrices: false,
-  language: "ko",
-};
 
 type Switch = {
   [Name in keyof HostConfig]: HostConfig[Name] extends boolean ? Name : never;
@@ -150,7 +146,14 @@ const SWITCHES: Record<Switch, (services: Services) => boolean> = {
   stashCapture: (services) =>
     services.gameCapture.enabled && !services.textReader.enabled,
   expeditionPrices: (services) =>
-    services.gameCapture.enabled && services.textReader.enabled,
+    services.gameCapture.enabled &&
+    services.textReader.enabled &&
+    services.textReader.startsNow,
+  currencyFlip: (services) =>
+    services.gameCapture.enabled &&
+    services.textReader.enabled &&
+    !services.textReader.startsNow,
+  browserLink: (services) => services.browserLink.isOn,
 };
 
 function switchesOn(services: Services): string[] {
@@ -177,15 +180,11 @@ describe("passHostConfig", () => {
 
     expect(sent.overlay.overlayKey).toBe("Alt + Q");
     expect(sent.overlay.windowTitle).toBe("Path of Exile 2");
-    expect(sent.gameCapture.windowTitle).toBe("Path of Exile 2");
     expect(sent.textReader.language).toBe("ko");
     expect(sent.shortcuts.actions).toEqual(CONFIG.shortcuts);
     expect(sent.shortcuts.delay).toBe(120);
     expect(sent.gameLogWatcher.logFile).toBe(
       "D:/Games/Path of Exile 2/logs/Client.txt",
-    );
-    expect(sent.gameConfig.filePath).toBe(
-      "D:/Documents/My Games/Path of Exile 2/poe2_production_Config.ini",
     );
     expect(sent.fileWriter.outputPath).toBe("D:/Library");
     expect(switchesOn(sent)).toEqual([]);
@@ -201,16 +200,35 @@ describe("passHostConfig", () => {
     },
   );
 
-  it("passes empty paths for the log file and the game config the settings leave empty", async () => {
+  it.each([true, false, null])(
+    "passes %s as the setting of the built-in browser",
+    async (builtinBrowser) => {
+      const sent = await sendConfig({ ...CONFIG, builtinBrowser });
+      expect(sent.builtInBrowser.isOn).toBe(builtinBrowser);
+    },
+  );
+
+  it("reads the Xbox controllers only while an action has buttons", async () => {
+    const services = await sendConfig({
+      ...CONFIG,
+      controllerActions: [
+        { buttons: [10, 11], action: { type: "toggle-overlay" } },
+      ],
+    });
+    expect(services.xboxControllers.isOn).toBe(true);
+
+    await sendConfig(CONFIG, services);
+    expect(services.xboxControllers.isOn).toBe(false);
+  });
+
+  it("passes an empty path for the log file that the settings leave empty", async () => {
     const sent = await sendConfig({
       ...CONFIG,
       clientLog: null,
-      gameConfig: null,
       libraryOutputPath: null,
     });
 
     expect(sent.gameLogWatcher.logFile).toBe("");
-    expect(sent.gameConfig.filePath).toBe("");
     expect(sent.fileWriter.outputPath).toBeNull();
   });
 
@@ -223,9 +241,6 @@ describe("passHostConfig", () => {
     expect(sent.logger.lines).toEqual([
       "error [GameLogWatcher] Cannot restart: EACCES: permission denied",
     ]);
-    expect(sent.gameConfig.filePath).toBe(
-      "D:/Documents/My Games/Path of Exile 2/poe2_production_Config.ini",
-    );
     expect(sent.fileWriter.outputPath).toBe("D:/Library");
   });
 });

@@ -7,7 +7,6 @@ import { createTestCreateOptions } from "@specs/helper";
 import {
   HypnoticKnuckle,
   MagicEmerald,
-  MagicFineBelt,
   MagicGoldRing,
   MagicWarlordCuirass,
   Map8ModDropChance,
@@ -31,7 +30,6 @@ import { setupTests } from "@specs/vitest.setup";
 const PHYSICAL = "Adds # to # Physical Damage to Attacks";
 const CRIT_BONUS = "#% increased Critical Damage Bonus";
 const MANA_ON_KILL = "Gain # Mana per enemy killed";
-const OPEN_SLOT = "# Empty Modifier";
 const ARMOUR_FOR_ELEMENTAL = "#% of Armour also applies to Elemental Damage";
 
 function parsed(text: string): ParsedItem {
@@ -107,7 +105,7 @@ describe("enableValuableFilters", () => {
     ]);
   });
 
-  it("searches a magic crafting base among magic items, with its valuable stats", () => {
+  it("searches a magic crafting base by its valuable stats", () => {
     const ring = parsed(MagicGoldRing.rawText);
 
     expect(defaultSearch(ring, true)).toEqual({
@@ -140,7 +138,7 @@ describe("enableValuableFilters", () => {
       );
 
     expect(defaultSearch(thornsOnly(81), true)).toEqual({
-      ticked: ["Armour: #", OPEN_SLOT],
+      ticked: ["Armour: #", "# Empty Modifier"],
       rarity: "magic",
       itemLevel: 81,
     });
@@ -163,35 +161,54 @@ describe("enableValuableFilters", () => {
   });
 
   describe("a magic item of a low item level", () => {
-    const search = (text: string) => {
-      const { rarity, itemLevel } = defaultSearch(parsed(text), true);
-      return [rarity, itemLevel];
-    };
-    const belt = MagicFineBelt.rawText;
+    const ring = MagicGoldRing.rawText.replace("Level: 82", "Level: 60");
+    const ticked = (text: string) => tickedExplicits(parsed(text), true);
 
-    it("is searched among magic items of any level, without a Rarity: Magic stat filter", () => {
-      expect(search(belt)).toEqual(["magic", undefined]);
-      expect(
-        activeStats(parsed(belt), true).filter(
-          ({ tradeId }) => tradeId[0] === "item.rarity_magic",
-        ),
-      ).toEqual([]);
-      expect(defaultSearch(parsed(belt), false).rarity).toBe("magic");
+    it("is a crafting base with a searched modifier of tier 1, at any item level", () => {
+      expect(ticked(ring)).toEqual([PHYSICAL]);
+      expect(defaultSearch(parsed(ring), true).itemLevel).toBeUndefined();
+      expect(tickedExplicits(parsed(ring), false)).toEqual([]);
     });
 
-    it("is searched among magic items too without a modifier of tier 1, or when nobody can craft on it", () => {
+    it("is none without one, or when nobody can craft on it", () => {
       const texts = [
-        belt.replace("(Tier: 1)", "(Tier: 2)"),
-        `${belt}--------\nCorrupted\n`,
+        ring.replace("(Tier: 1)", "(Tier: 2)"),
+        `${ring}--------\nCorrupted\n`,
       ];
-      expect(texts.map((text) => search(text)[0])).toEqual(["magic", "magic"]);
+      expect(texts.map(ticked)).toEqual([[], []]);
     });
 
-    it("is searched among magic items when the modifier of tier 1 is not searched", () => {
-      const thorns = MagicWarlordCuirass.rawText
-        .replace("Item Level: 81", "Item Level: 60")
-        .replace(/\{ Suffix[^]*$/, "");
-      expect(search(thorns)[0]).toBe("magic");
+    it("is none when the modifier of tier 1 is not searched", () => {
+      const armour = (tier: number) =>
+        MagicWarlordCuirass.rawText
+          .replace("Item Level: 81", "Item Level: 60")
+          .replace(
+            '"of Thermokryptance" (Tier: 1)',
+            `"of Thermokryptance" (Tier: ${tier})`,
+          );
+      expect(ticked(armour(1))).toEqual([ARMOUR_FOR_ELEMENTAL]);
+      expect(ticked(armour(2))).toEqual([]);
+    });
+  });
+
+  it("leaves the modifiers of a magic crafting base off when none of them is valuable", () => {
+    const ring = parsed(
+      MagicGoldRing.rawText
+        .replace("Razor-sharp Gold Ring of Haast", "Precise Gold Ring")
+        .replace(
+          /\{ Prefix[^]*$/,
+          `{ Prefix Modifier "Precise" (Tier: 1) }
++205(195-235) to Accuracy Rating
+{ Suffix Modifier "of the Phantom" (Tier: 1) }
++33(31-33) to Dexterity
+`,
+        ),
+    );
+
+    expect(defaultSearch(ring, true)).toEqual({
+      ticked: [],
+      rarity: "magic",
+      itemLevel: 82,
     });
   });
 

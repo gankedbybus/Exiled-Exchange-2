@@ -1,5 +1,7 @@
 import { present } from "@specs/present";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { SIGNED_OUT } from "@ipc/account";
+import { NO_LINK } from "@ipc/browser-link";
 import type { ConfigProblem } from "@ipc/config-problem";
 import type { HostState, IpcEvent } from "@ipc/types";
 import type * as IPC from "@/web/background/IPC";
@@ -61,6 +63,7 @@ describe("the address of Host.init()", () => {
   it.each([
     ["", "ws://localhost:4000/events"],
     ["#settings", "ws://localhost:4000/events?settings"],
+    ["#setup", "ws://localhost:4000/events?settings"],
   ])("for a page that ends in %j is %s", async (hash, url) => {
     vi.resetModules();
     vi.stubGlobal("window", { location: { host: "localhost:4000", hash } });
@@ -96,6 +99,22 @@ describe("Host.sendEvent", () => {
       "CLIENT->MAIN::used-recently",
     ]);
   });
+});
+
+it("keeps the state of the browser link that main sent last", () => {
+  expect(Host.browserLink.value).toEqual(NO_LINK);
+  const state = { ...NO_LINK, isConnected: true, isSignedIn: true };
+  Host.selfDispatch({ name: "MAIN->CLIENT::browser-link", payload: state });
+  expect(Host.browserLink.value).toEqual(state);
+});
+
+it("keeps the state of the account that main sent last", () => {
+  expect(Host.account.value).toEqual(SIGNED_OUT);
+  Host.selfDispatch({
+    name: "MAIN->CLIENT::account",
+    payload: { status: "waiting" },
+  });
+  expect(Host.account.value).toEqual({ status: "waiting" });
 });
 
 // main sends its history in one message when the page connects, then one message per entry
@@ -267,6 +286,37 @@ describe("Host.focus", () => {
       payload: { game: false, overlay: true },
     });
     expect(Host.focus.value).toEqual({ game: false, overlay: true });
+
+    socket().receive({
+      name: "MAIN->CLIENT::desktop-shortcuts-config",
+      payload: {
+        available: true,
+        missingClipboardTool: true,
+        configureShortcutsUnsupported: true,
+      },
+    });
+    expect(Host.desktopShortcutsConfig.value).toBe(true);
+    expect(Host.waylandClipboardMissing.value).toBe(true);
+    expect(Host.waylandConfigureShortcutsUnsupported.value).toBe(true);
+    socket().receive({
+      name: "MAIN->CLIENT::desktop-shortcuts-config",
+      payload: { available: false },
+    });
+    expect(Host.desktopShortcutsConfig.value).toBe(false);
+    expect(Host.waylandClipboardMissing.value).toBe(false);
+    expect(Host.waylandConfigureShortcutsUnsupported.value).toBe(false);
+  });
+});
+
+describe("Host.isAdministrator", () => {
+  it("is true once main says so", () => {
+    expect(Host.isAdministrator.value).toBe(false);
+
+    socket().receive({
+      name: "MAIN->OVERLAY::runs-as-administrator",
+      payload: undefined,
+    });
+    expect(Host.isAdministrator.value).toBe(true);
   });
 });
 
@@ -279,11 +329,11 @@ describe("Host.getConfig", () => {
       contents: '{"configVersion":1}',
       configProblem: null,
     };
-    vi.stubGlobal("fetch", async (input: RequestInfo | URL) =>
+    const fetch = async (input: RequestInfo | URL) =>
       String(input) === "/config"
         ? new Response(JSON.stringify(state))
-        : new Response(null, { status: 404 }),
-    );
+        : new Response(null, { status: 404 });
+    vi.stubGlobal("window", { fetch });
 
     expect(await Host.getConfig()).toBe('{"configVersion":1}');
     expect(Host.version.value).toBe("1.2.3");
@@ -305,7 +355,9 @@ describe("Host.getConfig", () => {
       contents: null,
       configProblem: problem,
     };
-    vi.stubGlobal("fetch", async () => new Response(JSON.stringify(state)));
+    vi.stubGlobal("window", {
+      fetch: async () => new Response(JSON.stringify(state)),
+    });
 
     expect(await Host.getConfig()).toBeNull();
     expect(Host.configProblem.value).toEqual(problem);

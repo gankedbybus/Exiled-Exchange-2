@@ -1,5 +1,12 @@
-import { brightness } from "@/web/expedition-prices/panel-rows";
 import type { PixelImage } from "@/web/stash-prices/cell-classifier";
+import {
+  type Box,
+  heightOf,
+  type Ink,
+  inkOf,
+  type Shape,
+  widthOf,
+} from "./ink";
 
 const COLUMNS = 8;
 const ROWS = 12;
@@ -69,123 +76,22 @@ const DIGITS = [
       "5fe878fd037743fb000007f700001de18413bf403beeb300",
   },
 ];
-// The largest mean difference from its digit that a shape can have, and how much worse the next digit must be
-const MAX_DIFFERENCE = 0.23;
+// How much worse the next digit must be
 const MIN_LEAD = 0.06;
-// The text has the brightest pixels of the box, far above its wood
-const MIN_CONTRAST = 60;
-const EDGE = 0.45;
+// At the lowest level two digits can touch in a small window, and at the highest a thin one falls apart
+const EDGES = [0.45, 0.6, 0.75];
+/**
+ * The largest point and comma, and the largest space between the digits beside them, as shares of the height of a digit.
+ * What is left of a digit that something covers is higher, or leaves a wider space.
+ */
+const SIGN = { width: 0.4, point: 0.3, comma: 0.45, space: 0.8 };
 
-interface Shape {
-  left: number;
-  right: number;
-  top: number;
-  bottom: number;
-}
-
-const widthOf = ({ left, right }: Shape) => right - left + 1;
-const heightOf = ({ top, bottom }: Shape) => bottom - top + 1;
-
-/** A part of an image, with each pixel as 0 for the ground to 1 for the text. */
-class Ink {
-  constructor(
-    readonly width: number,
-    readonly height: number,
-    private readonly levels: Float32Array,
-  ) {}
-
-  at(x: number, y: number): number {
-    return this.levels[y * this.width + x];
-  }
-
-  /** Returns the connected parts of the text, from the left, without those that the edge of the box cuts. */
-  shapes(): Shape[] {
-    const seen = new Uint8Array(this.levels.length);
-    const shapes: Shape[] = [];
-    for (let start = 0; start < seen.length; start++) {
-      if (seen[start] || this.levels[start] < EDGE) continue;
-      const shape = this.fill(start, seen);
-      const isCut =
-        shape.left === 0 ||
-        shape.top === 0 ||
-        shape.right === this.width - 1 ||
-        shape.bottom === this.height - 1;
-      if (!isCut) shapes.push(shape);
-    }
-    return shapes.sort((a, b) => a.left - b.left);
-  }
-
-  private fill(start: number, seen: Uint8Array): Shape {
-    const shape = { left: Infinity, right: 0, top: Infinity, bottom: 0 };
-    const open = [start];
-    seen[start] = 1;
-    for (let i = open.pop(); i !== undefined; i = open.pop()) {
-      const x = i % this.width;
-      const y = Math.floor(i / this.width);
-      shape.left = Math.min(shape.left, x);
-      shape.right = Math.max(shape.right, x);
-      shape.top = Math.min(shape.top, y);
-      shape.bottom = Math.max(shape.bottom, y);
-      for (let ny = Math.max(0, y - 1); ny <= y + 1; ny++) {
-        for (let nx = Math.max(0, x - 1); nx <= x + 1; nx++) {
-          const next = ny * this.width + nx;
-          if (nx >= this.width || ny >= this.height || seen[next]) continue;
-          if (this.levels[next] < EDGE) continue;
-          seen[next] = 1;
-          open.push(next);
-        }
-      }
-    }
-    return shape;
-  }
-
-  /** Returns the mean level of a cell of a shape, when the shape is cut into 8 x 12 cells. */
-  cell(shape: Shape, column: number, row: number): number {
-    const width = widthOf(shape) / COLUMNS;
-    const height = heightOf(shape) / ROWS;
-    const x = shape.left + column * width;
-    const y = shape.top + row * height;
-    let sum = 0;
-    for (let py = Math.floor(y); py < y + height; py++) {
-      for (let px = Math.floor(x); px < x + width; px++) {
-        const across = Math.min(px + 1, x + width) - Math.max(px, x);
-        const down = Math.min(py + 1, y + height) - Math.max(py, y);
-        if (px <= shape.right && py <= shape.bottom) {
-          sum += this.at(px, py) * across * down;
-        }
-      }
-    }
-    return sum / (width * height);
-  }
-}
-
-function inkOf(
-  image: PixelImage,
-  box: { left: number; top: number; width: number; height: number },
-): Ink | null {
-  const levels = new Float32Array(box.width * box.height);
-  for (let i = 0; i < levels.length; i++) {
-    const x = box.left + (i % box.width);
-    const y = box.top + Math.floor(i / box.width);
-    const isInside = x >= 0 && y >= 0 && x < image.width && y < image.height;
-    levels[i] = isInside ? brightness(image, x, y) : 0;
-  }
-  const sorted = levels.slice().sort();
-  const ground = sorted[Math.floor(sorted.length / 2)];
-  const contrast = sorted[sorted.length - 1] - ground;
-  if (!(contrast >= MIN_CONTRAST)) return null;
-  return new Ink(
-    box.width,
-    box.height,
-    levels.map((level) => Math.max(0, (level - ground) / contrast)),
-  );
-}
+/** Returns the largest mean difference from its digit that a shape can have. The smaller it is, the more it is blurred. */
+const maxDifference = (height: number) => Math.min(0.27, 0.05 + 2.6 / height);
 
 /** Returns the digit that a shape is, or null when it is none or could be two. */
 function digitOf(ink: Ink, shape: Shape): string | null {
-  const cells = Array.from({ length: COLUMNS * ROWS }, (_, i) =>
-    ink.cell(shape, i % COLUMNS, Math.floor(i / COLUMNS)),
-  );
+  const cells = ink.cells(shape, COLUMNS, ROWS);
   const share = widthOf(shape) / heightOf(shape);
   const [best, next] = DIGITS.map((digit, value) => {
     const off = cells.reduce(
@@ -197,50 +103,97 @@ function digitOf(ink: Ink, shape: Shape): string | null {
     return { value, difference };
   }).sort((a, b) => a.difference - b.difference);
   const isSure =
-    best.difference <= MAX_DIFFERENCE &&
+    best.difference <= maxDifference(heightOf(shape)) &&
     next.difference - best.difference >= MIN_LEAD;
   return isSure ? String(best.value) : null;
 }
 
-/**
- * Returns the text of a market ratio, such as `1:2.33`, or null when a part of it is no digit, point, comma or colon.
- * The text recognition of Windows finds nothing in a text as short as `1 : 2`, and leaves out decimal points.
- */
-export function readRatioText(
-  image: PixelImage,
-  box: { left: number; top: number; width: number; height: number },
-): string | null {
-  const ink = inkOf(image, box);
-  if (ink === null) return null;
+/** The line of a ratio: its shapes from the left, the height of its tallest digit, and where the digits stand. */
+interface TextRow {
+  text: Shape[];
+  tallest: number;
+  baseline: number;
+}
+
+const isDigit = (shape: Shape, { tallest }: TextRow) =>
+  heightOf(shape) > tallest / 2;
+
+/** Returns the row of the digits, or null without one, or when a digit or a point could be lost. */
+function rowOf(ink: Ink): TextRow | null {
   const shapes = ink.shapes();
-  const tallest = Math.max(...shapes.map(heightOf));
-  const isDigit = (shape: Shape) => heightOf(shape) > tallest / 2;
-  const digits = shapes.filter(isDigit);
+  const whole = shapes.filter((shape) => !ink.isCut(shape));
+  const tallest = Math.max(...whole.map(heightOf));
+  const digits = whole.filter((shape) => heightOf(shape) > tallest / 2);
+  if (digits.length === 0) return null;
+  const top = Math.min(...digits.map((digit) => digit.top));
   const baseline = Math.min(...digits.map(({ bottom }) => bottom));
-  // The line below the ratio leaves small shapes under the digits and beside them
+  const { left } = digits[0];
+  const { right } = digits[digits.length - 1];
+  const points = { left, right, top: baseline - Math.floor(tallest / 4) };
+  if (ink.hasFaintPoint({ ...points, bottom: baseline })) return null;
+  // The line below the ratio leaves small shapes under the digits
   const text = shapes.filter(
-    ({ left, top }) =>
-      top <= baseline &&
-      left >= digits[0].left &&
-      left <= digits[digits.length - 1].left,
+    (shape) =>
+      shape.top <= baseline &&
+      shape.bottom >= top &&
+      shape.right >= left - tallest &&
+      shape.left <= right + tallest,
   );
-  // A comma goes below the line that the digits stand on
+  return text.some((shape) => ink.isCut(shape))
+    ? null
+    : { text, tallest, baseline };
+}
+
+/** Returns the point or comma that a shape between two digits is, or null when it is neither. */
+function signOf(row: TextRow, index: number): string | null {
+  const { text, tallest, baseline } = row;
+  const shape = text[index];
+  const [before, after] = [text.at(index - 1), text.at(index + 1)];
+  if (index === 0 || !before || !after) return null;
+  const isBetween =
+    isDigit(before, row) &&
+    isDigit(after, row) &&
+    after.left - before.right <= SIGN.space * tallest + 1;
+  if (!isBetween || widthOf(shape) > SIGN.width * tallest) return null;
+  const height = heightOf(shape) / tallest;
+  const below = (shape.bottom - baseline) / tallest;
+  if (below > 0.1) return height <= SIGN.comma ? "," : null;
+  return height <= SIGN.point && below >= -0.25 ? "." : null;
+}
+
+/** Returns the text of the shapes, or null when a part of it is no digit, point, comma or colon. */
+function textOf(ink: Ink): string | null {
+  const row = rowOf(ink);
+  if (row === null) return null;
+  const { text, tallest } = row;
+  const isDot = (shape: Shape) => heightOf(shape) <= SIGN.point * tallest;
   let ratio = "";
   for (let i = 0; i < text.length; i++) {
     const shape = text[i];
     const next = text.at(i + 1);
-    if (isDigit(shape)) {
-      const digit = digitOf(ink, shape);
-      if (digit === null) return null;
-      ratio += digit;
-    } else if (next && !isDigit(next) && next.left <= shape.right) {
-      ratio += ":";
-      i += 1;
-    } else if (shape.bottom < baseline - tallest / 4) {
-      return null;
-    } else {
-      ratio += shape.bottom > baseline + tallest / 10 ? "," : ".";
-    }
+    const isColon =
+      next && isDot(shape) && isDot(next) && next.left <= shape.right;
+    const sign = isDigit(shape, row)
+      ? digitOf(ink, shape)
+      : isColon
+        ? ":"
+        : signOf(row, i);
+    if (sign === null) return null;
+    ratio += sign;
+    if (isColon) i += 1;
   }
-  return ratio || null;
+  return ratio;
+}
+
+/**
+ * Returns the text of a market ratio, such as `1:2.33`, or null when it is not sure. The text recognition of Windows
+ * finds nothing in a text as short as `1 : 2`, and leaves out decimal points.
+ */
+export function readRatioText(image: PixelImage, box: Box): string | null {
+  for (const edge of EDGES) {
+    const ink = inkOf(image, box, edge);
+    const text = ink && textOf(ink);
+    if (text) return text;
+  }
+  return null;
 }

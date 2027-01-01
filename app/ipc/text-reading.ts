@@ -1,4 +1,4 @@
-/** A recognized word, with its place in pixels of the image. */
+/** A text in an image, with its place in pixels of the image. */
 export interface TextWord {
   text: string;
   left: number;
@@ -7,7 +7,7 @@ export interface TextWord {
   bottom: number;
 }
 
-/** A line of recognized text. Windows can join texts that are only beside each other in the picture. */
+/** A line of recognized text. Windows can join texts that are only beside each other in the image. */
 export interface TextLine extends TextWord {
   words: TextWord[];
 }

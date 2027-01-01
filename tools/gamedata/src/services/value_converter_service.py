@@ -17,11 +17,9 @@ from constants.filenames import (
     STAT_DESCRIPTIONS,
 )
 from constants.known_stats import (
+    ADVANCED_VALUES,
     ALLOCATES_NOTABLE,
     BETTER_LOOKUP,
-    DISCONNECTED_PASSIVES_AROUND_KEYSTONE,
-    JEWEL_RADIUS_CHANGE,
-    JEWEL_RING_RADIUS,
     NAMED_VALUES,
     SUPPORTED_VALUES,
     TIME_LOST_HISTORIC_JEWEL,
@@ -124,20 +122,14 @@ class ValueConverterService:
 
     def agg_by_hash(self, in_df: pd.DataFrame) -> pd.DataFrame:
         hash = group_hash(in_df)
-        if hash == JEWEL_RADIUS_CHANGE:
-            return self.simple_agg(in_df)
-        elif hash == JEWEL_RING_RADIUS:
-            return self.simple_agg(in_df)
-        elif hash == ALLOCATES_NOTABLE:
-            return self.simple_agg(in_df)
-        elif hash == TIME_LOST_HISTORIC_JEWEL:
+        if hash == TIME_LOST_HISTORIC_JEWEL:
             return self.historic_agg(in_df)
-        elif hash == DISCONNECTED_PASSIVES_AROUND_KEYSTONE:
-            return self.simple_agg(in_df)
-        elif hash == UNIQUE_JEWEL_PLUS_LEVEL:
-            return self.simple_agg(in_df)
         elif hash in NAMED_VALUES:
             return self.named_values_agg(in_df)
+        elif hash in ADVANCED_VALUES:
+            return self.advanced_values_agg(in_df)
+        elif hash in SUPPORTED_VALUES:
+            return self.simple_agg(in_df)
 
         return in_df
 
@@ -188,17 +180,37 @@ class ValueConverterService:
             matcher["advanced"] = f"{matcher['string']}({first}-{last})"
         return out
 
-    def historic_agg(self, in_df: pd.DataFrame) -> pd.DataFrame:
-        advanced_desc = GameStore(self.lang).get_description(
+    def advanced_matchers(self, stat_id: str) -> list[dict[str, str | int]]:
+        """Returns the matchers of the texts that the game writes for the stat in an advanced copy."""
+        descriptions = GameStore(self.lang).get_description(
             ADVANCED_MOD_STAT_DESCRIPTIONS
         )
         # to_dict types the keys as Hashable; the index holds the stat ids
-        advanced_df = cast(
-            dict[str, list[dict[str, str]]],
-            advanced_desc.set_index("id")["matchers"].to_dict(),
+        matchers = cast(
+            dict[str, list[dict[str, str | int]]],
+            descriptions.set_index("id")["matchers"].to_dict(),
         )
-        historic_matchers = advanced_df["local_unique_jewel_alternate_tree_version"]
-        advanced_desc_array = [matcher["string"] for matcher in historic_matchers]
+        return matchers[stat_id]
+
+    def advanced_values_agg(self, in_df: pd.DataFrame) -> pd.DataFrame:
+        """Returns simple_agg's stat with the game's advanced text in the matcher of each value that has one."""
+        out = self.simple_agg(in_df)
+        texts = {
+            matcher["value"]: matcher["string"]
+            for matcher in self.advanced_matchers(
+                VALUE_TO_DESCRIPTION_ID[group_hash(in_df)]
+            )
+        }
+        for matcher in cast(list[dict[str, str | int]], out.at[0, "matchers"]):
+            if matcher["value"] in texts:
+                matcher["advanced"] = texts[matcher["value"]]
+        return out
+
+    def historic_agg(self, in_df: pd.DataFrame) -> pd.DataFrame:
+        historic_matchers = self.advanced_matchers(
+            "local_unique_jewel_alternate_tree_version"
+        )
+        advanced_desc_array = [str(matcher["string"]) for matcher in historic_matchers]
         # The German game text names High Templar Dominus on two lines and Description
         # keeps one, so the German list is one shorter before the trade site's values
         missing = 1 if self.lang == GERMAN else 0

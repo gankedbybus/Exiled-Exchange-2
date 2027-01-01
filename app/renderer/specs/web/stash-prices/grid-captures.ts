@@ -8,7 +8,11 @@ import {
   stashGrid,
   type TabLayout,
 } from "@/web/stash-prices/stash-grid";
-import { ritualGrid, type RitualPlace } from "@/web/stash-prices/ritual-grid";
+import {
+  RITUAL_PLACES,
+  ritualGrid,
+  type RitualPlace,
+} from "@/web/stash-prices/ritual-grid";
 
 // Crops of the maintainer's stash grid from 2560 x 1440 screenshots, scaled down to a window height of 1125.
 const VIEW = { width: 2000, height: 1125, dpr: 1 };
@@ -52,12 +56,57 @@ export function realFullTab(): GridCapture {
   };
 }
 
+/** Returns 5 full columns and 6 rows of rings in a normal tab outside a folder at 2560 x 1440, whose art reaches the lines. */
+export function realRingTab(): GridCapture {
+  const view = { width: 2560, height: 1440, dpr: 1 };
+  return {
+    image: readRgbPng("full-rings-1440.png"),
+    gridOf: (layout) => {
+      const grid = stashGrid(view, layout, NONE);
+      return { ...grid, left: grid.left - 20, top: grid.top - 165 };
+    },
+  };
+}
+
 /** Returns the cells of columns 13 to 19 and rows 2 to 11 of a real quad tab at 2560 x 1440, with six items side by side. */
 export function realQuadItems(): { image: PixelImage; grid: Grid } {
   return {
     image: readRgbPng("quad-items-1440.png"),
     grid: { left: -13 * 35, top: -2 * 35, cell: 35 },
   };
+}
+
+/**
+ * Returns two real rings beside each other in the last cells of a quad tab at 2560 x 1440, each in the frame of an item that
+ * the search finds. The other cells of the first three rows are drawn: empty, with the lines of a real tab.
+ */
+export function realQuadRings(): { image: PixelImage; grid: Grid } {
+  const rings = readRgbPng("quad-rings-1440.png");
+  const cell = 35;
+  const grid = { left: 3, top: 2, cell };
+  const width = grid.left + 24 * cell + 3;
+  const height = grid.top + 3 * cell + 3;
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const fromLine = [(x - grid.left) % cell, (y - grid.top) % cell];
+      const color = fromLine.includes(0)
+        ? [44, 36, 21, 255]
+        : fromLine.includes(1)
+          ? [20, 15, 9, 255]
+          : [5, 5, 5, 255];
+      data.set(color, (y * width + x) * 4);
+    }
+  }
+  const left = width - rings.width;
+  for (let y = 0; y < rings.height; y++) {
+    const line = rings.data.subarray(
+      y * rings.width * 4,
+      (y + 1) * rings.width * 4,
+    );
+    data.set(line, (y * width + left) * 4);
+  }
+  return { image: { width, height, data }, grid };
 }
 
 /** Returns a real quad tab of the controller layout outside a folder at 2560 x 1440 with HDR on, which has brighter lines. */
@@ -116,5 +165,18 @@ export function realRitual(shown: "keyboard" | "controller" | "no-tribute"): {
         top: grid.top - cropTop,
       };
     },
+  };
+}
+
+/**
+ * Returns the left part of the Favours window of a Ritual in a 5120 x 1440 screenshot, with a shield whose art covers the
+ * ornament in its bottom right corner, and the window's grid in it.
+ */
+export function realRitualShield(): { image: PixelImage; grid: Grid } {
+  const view = { width: 5120, height: 1440, dpr: 1 };
+  const grid = ritualGrid(view, RITUAL_PLACES[0]);
+  return {
+    image: readRgbPng("ritual-shield-1440.png"),
+    grid: { ...grid, left: grid.left - 1677, top: grid.top - 344 },
   };
 }

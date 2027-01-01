@@ -13,12 +13,12 @@
     <button
       v-if="filters.corrupted"
       class="px-2"
-      @click="corrupted = !corrupted"
+      :class="
+        filters.corrupted.value === true ? 'text-red-500' : 'text-gray-600'
+      "
+      @click="changeCorrupted"
     >
-      <span v-if="corrupted" class="text-red-500">{{
-        t("item.corrupted")
-      }}</span>
-      <span v-else class="text-gray-600">{{ t("item.not_corrupted") }}</span>
+      {{ corruptedLabel }}
     </button>
   </div>
 </template>
@@ -81,21 +81,29 @@ export default defineComponent({
       }
     }
 
-    const corrupted = computed<boolean>({
-      get() {
-        return props.filters.corrupted?.value ?? false;
-      },
-      set(value) {
-        if (props.filters.corrupted) props.filters.corrupted.value = value;
-      },
+    const corruptedLabel = computed(() => {
+      const value = props.filters.corrupted?.value;
+      if (value === "any") {
+        return `${t("item.corrupted")} / ${t("item.not_corrupted")}`;
+      }
+      return t(value ? "item.corrupted" : "item.not_corrupted");
     });
+
+    /** Switches from not corrupted to both, from both to corrupted, and from corrupted to not corrupted. */
+    function changeCorrupted() {
+      const { corrupted } = props.filters;
+      if (!corrupted) return;
+      if (corrupted.value === "any") corrupted.value = true;
+      else corrupted.value = corrupted.value ? false : "any";
+    }
 
     return {
       t,
       label,
       showAsActive,
       toggleAccuracy,
-      corrupted,
+      corruptedLabel,
+      changeCorrupted,
     };
   },
 });
