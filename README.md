@@ -28,7 +28,6 @@ an estimated value from their prices, also for rares. It is free and open source
 This is a changed copy of Kalandra 1.2.0, made in January 2027 and not supported by its author:
 
 - A search leaves out the stat filters that you have unticked.
-- The results of a price check show as soon as they arrive.
 - The settings import leaves out the old Expedition widget of Exiled Exchange 2.
 - It is installed and updated from [its own releases](https://github.com/gankedbybus/Exiled-Exchange-2/releases).
 

@@ -21,7 +21,7 @@ it("sends no request of the price check as the appraiser", async () => {
   const trade = await import("@/web/price-check/trade/pathofexile-trade");
 
   // The fake site reads only the text of this body
-  const body = JSON.parse('{ "query": {} }');
+  const body = JSON.parse('{ "query": { "stats": [] } }');
   await trade.requestTradeResultList(body, "Standard");
   await trade.requestResults("query", ["a"], { accountName: "" });
 

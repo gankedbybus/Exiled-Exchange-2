@@ -7,6 +7,7 @@ import { AppConfig } from "@/web/Config";
 import { Host } from "@/web/background/IPC";
 import { isPrivateLeague } from "@/web/background/Leagues";
 import { logToMain } from "@/web/background/log-to-main";
+import { withEnabledStats } from "../trade/enabled-stats";
 import { tradeApi } from "../trade/search-site";
 import type { TradeRequest } from "../trade/trade-request";
 import {
@@ -75,7 +76,11 @@ export function startSample(
 ): ((answers: SearchAnswers) => void) | undefined {
   return orLog((): ((answers: SearchAnswers) => void) | undefined => {
     if (!sharesSearches(league)) return undefined;
-    const started = { item: sampleItem(item), request, league };
+    const started = {
+      item: sampleItem(item),
+      request: withEnabledStats(request),
+      league,
+    };
     const source = sourceOf(item, origin);
     return (answers) => {
       if (shared.has(answers.answer)) return;

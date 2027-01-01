@@ -172,7 +172,7 @@ import TradeLinks from "./TradeLinks.vue";
 import { useBulkApi, useShownRows } from "./bulk-api";
 
 // How long an item shows before a tab sends a request of its own, so items passed quickly send one each
-const itemWait = artificialSlowdown(0);
+const itemWait = artificialSlowdown(900);
 
 export default defineComponent({
   components: { OnlineFilter, TradeLinks, UiErrorBox },

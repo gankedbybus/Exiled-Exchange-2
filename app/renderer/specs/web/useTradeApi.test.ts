@@ -28,7 +28,7 @@ const site = vi.hoisted(() => ({
 }));
 
 vi.mock("@/web/price-check/trade/pathofexile-trade", () => ({
-  createTradeRequest: () => ({}),
+  createTradeRequest: () => ({ query: { stats: [] } }),
   requestTradeResultList: async (
     request: Parameters<typeof Trade.requestTradeResultList>[0],
     league: string,
